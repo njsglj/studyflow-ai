@@ -24,9 +24,13 @@ app.get('/api/courses/:id', (req,res) => {
   res.json({...course, videos:segments.filter(s=>s.courseId===course.id)});
 });
 app.post('/api/courses', (req,res) => {
-  const {title,description,teacherId} = req.body;
+  const {title,description,teacherId,videoId,transcript=[]} = req.body;
+  if(videoId && !/^[A-Za-z0-9_-]{11}$/.test(videoId)) return res.status(400).json({message:'影片 ID 不正確'});
+  if(!Array.isArray(transcript)||transcript.length>2000||transcript.some(t=>!Number.isFinite(t.startSec)||t.startSec<0||typeof t.text!=='string'||!t.text.trim())) return res.status(400).json({message:'字幕格式不正確'});
   if (!title?.trim()) return res.status(400).json({message:'請輸入課程名稱'});
   const course = {id:'c'+Date.now(),title:title.trim(),description:description||'',teacherId:teacherId||'u2',status:'published'};
+  if(videoId) course.videoId=videoId;
+  transcript.forEach((t,i)=>segments.push({id:course.id+'-'+i,courseId:course.id,title:'影片片段 '+(i+1),startSec:Math.floor(t.startSec),text:t.text,keywords:[]}));
   courses.unshift(course); res.status(201).json(course);
 });
 app.post('/api/qa', (req,res) => {
@@ -50,7 +54,11 @@ app.post('/api/qa', (req,res) => {
       const n=normalize(v);
       return n.length>=2 && ( /^[a-z0-9]+$/i.test(v) ? new RegExp('(?:^|[^a-z0-9])'+v.toLowerCase()+'(?:$|[^a-z0-9])','i').test(question.normalize('NFKC')) : query.includes(n));
     }));
-    const score = hits.reduce((sum,k)=>sum+normalize(k).length+4,0);
+    const clean=query.replace(/什麼是|是什麼|有什麼|請解釋|如何|怎麼|功能|用途/g,'');
+    const body=normalize(s.text);
+    const grams=[...new Set(Array.from({length:Math.max(0,clean.length-1)},(_,i)=>clean.slice(i,i+2)))];
+    const overlap=grams.filter(g=>body.includes(g)).length;
+    const score = hits.reduce((sum,k)=>sum+normalize(k).length+4,0)+(overlap>=2?overlap:0);
     return {...s,score,hits};
   }).filter(s=>s.score>0).sort((a,b)=>b.score-a.score||a.startSec-b.startSec);
   const best = overview ? pool.slice().sort((a,b)=>a.startSec-b.startSec) : ranked.slice(0,2);

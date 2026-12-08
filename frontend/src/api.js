@@ -1,0 +1,102 @@
+
+import { supabase } from './supabase';
+
+const API_URL = (
+  import.meta.env.VITE_API_URL ||
+  'https://studyflow-api-e8c4.onrender.com/api'
+).replace(/\/+$/, '');
+
+// 統一處理 API 請求
+export async function apiRequest(path, options = {}) {
+  const {
+    data: { session },
+    error
+  } = await supabase.auth.getSession();
+
+  if (error) {
+    throw new Error('無法取得登入資訊');
+  }
+
+  if (!session?.access_token) {
+    throw new Error('請先登入系統');
+  }
+
+  const headers = new Headers(options.headers || {});
+
+  headers.set(
+    'Authorization',
+    `Bearer ${session.access_token}`
+  );
+
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const endpoint = path.startsWith('/')
+    ? path
+    : `/${path}`;
+
+  const response = await fetch(
+    `${API_URL}${endpoint}`,
+    {
+      ...options,
+      headers
+    }
+  );
+
+  const data = await response.json().catch(() => null);
+
+  if (response.status === 401) {
+    throw new Error('登入已失效，請重新登入');
+  }
+
+  if (response.status === 403) {
+    throw new Error('您沒有權限執行此操作');
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      data?.error ||
+      data?.message ||
+      `API 請求失敗 (${response.status})`
+    );
+  }
+
+  return data;
+}
+
+// 取得所有課程
+export function getCourses() {
+  return apiRequest('/courses');
+}
+
+// 取得指定課程
+export function getCourse(id) {
+  return apiRequest(
+    `/courses/${encodeURIComponent(id)}`
+  );
+}
+
+// 建立課程
+export function createCourse(course) {
+  return apiRequest('/courses', {
+    method: 'POST',
+    body: JSON.stringify(course)
+  });
+}
+
+// AI 課程問答
+export function askQuestion(courseId, question) {
+  return apiRequest('/qa', {
+    method: 'POST',
+    body: JSON.stringify({
+      courseId,
+      question
+    })
+  });
+}
+
+// 管理員總覽
+export function getAdminOverview() {
+  return apiRequest('/admin/overview');
+}

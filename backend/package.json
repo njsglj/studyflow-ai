@@ -1,3 +1,4 @@
+
 {
   "name": "studyflow-api",
   "version": "1.0.0",
@@ -7,6 +8,7 @@
     "start": "node src/server.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
     "cors": "^2.8.5",
     "express": "^4.21.2"
   }

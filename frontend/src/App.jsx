@@ -1,17 +1,685 @@
-import React,{useEffect,useState} from 'react';
-import {BookOpen,BrainCircuit,LayoutDashboard,LogOut,ShieldCheck,PlayCircle,Users,PlusCircle,Clock3,ArrowRight,Send} from 'lucide-react';
-const API=import.meta.env.VITE_API_URL||'http://localhost:4000/api';
-const demoEmails={student:'student@studyflow.demo',teacher:'teacher@studyflow.demo',admin:'admin@studyflow.demo'};
-export default function App(){
- const [user,setUser]=useState(null),[courses,setCourses]=useState([]),[selected,setSelected]=useState(null),[question,setQuestion]=useState(''),[answer,setAnswer]=useState(null),[loading,setLoading]=useState(false),[tab,setTab]=useState('home'),[newTitle,setNewTitle]=useState('');
- async function load(){try{const r=await fetch(API+'/courses');setCourses(await r.json())}catch{setCourses([])}}
- useEffect(()=>{load()},[]);
- async function login(role){const email=demoEmails[role];try{const r=await fetch(API+'/auth/demo-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const d=await r.json();if(r.ok){setUser(d.user);setTab('home')}else alert(d.message||'登入失敗')}catch{alert('無法連線到後端 API，請確認部署設定。')}}
- async function ask(){if(!question.trim()||!selected)return;setLoading(true);try{const r=await fetch(API+'/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({courseId:selected.id,question,userId:user.id})});setAnswer(await r.json())}catch{setAnswer({answer:'目前無法連線到 API，請確認後端已啟動。',citations:[]})}finally{setLoading(false)}}
- async function addCourse(){if(!newTitle.trim())return;try{await fetch(API+'/courses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:newTitle,teacherId:user.id,description:'由教師建立的示範課程'})});setNewTitle('');load()}catch{alert('新增失敗，請檢查 API 連線。')}}
- if(!user)return <main className="login"><div className="login-card"><div className="brand"><div className="brand-icon"><BrainCircuit/></div><div><b>StudyFlow AI</b><small>智慧課程影片學習平台</small></div></div><div className="eyebrow">LEARN SMARTER · STUDY FLOW</div><h1>讓每一段課程影片<br/><em>都能被理解與搜尋。</em></h1><p>以課程內容為依據，提問、找到重點，並回到影片時間點複習。</p><div className="login-actions"><button onClick={()=>login('student')}>以學生身分體驗 <ArrowRight size={16}/></button><button className="secondary" onClick={()=>login('teacher')}>教師示範入口</button><button className="secondary" onClick={()=>login('admin')}>管理員示範入口</button></div><small className="hint">展示模式：使用示範帳號，無需密碼。正式登入功能將於後續版本實作。</small></div><div className="login-art"><div className="orb orb1"/><div className="orb orb2"/><div className="floating"><BookOpen size={22}/><span>課程知識庫</span><strong>搜尋 · 理解 · 回看</strong></div></div></main>;
- const roleLabel={student:'學生',teacher:'教師',admin:'管理員'}[user.role];
- return <div className="app"><aside className="sidebar"><div className="brand"><div className="brand-icon"><BrainCircuit/></div><div><b>StudyFlow AI</b><small>LEARNING PLATFORM</small></div></div><div className="nav-label">WORKSPACE</div><button className={tab==='home'?'nav active':'nav'} onClick={()=>{setTab('home');setSelected(null)}}><LayoutDashboard size={18}/>學習總覽</button><button className="nav" onClick={()=>{setTab('courses');setSelected(null)}}><BookOpen size={18}/>課程探索</button>{user.role==='teacher'&&<button className="nav" onClick={()=>setTab('manage')}><PlusCircle size={18}/>課程管理</button>}{user.role==='admin'&&<button className="nav" onClick={()=>setTab('admin')}><ShieldCheck size={18}/>系統管理</button>}<div className="sidebar-bottom"><div className="user-mini"><div className="avatar">{user.name[0]}</div><div><b>{user.name}</b><small>{roleLabel} · Demo</small></div></div><button className="logout" onClick={()=>{setUser(null);setSelected(null);setAnswer(null)}}><LogOut size={16}/>登出</button></div></aside><main className="content"><header><div><span className="eyebrow">STUDY WORKSPACE / {roleLabel.toUpperCase()}</span><h2>{selected?selected.title:tab==='admin'?'系統管理':tab==='manage'?'課程管理':'早安，'+user.name}</h2></div><div className="top-right"><span className="status-dot"/> DEMO ENVIRONMENT <div className="avatar">{user.name[0]}</div></div></header>
- {selected?<section className="course-view"><button className="back" onClick={()=>{setSelected(null);setAnswer(null)}}>← 返回課程</button><div className="course-grid"><div><div className="video-box"><div className="video-play"><PlayCircle size={54}/><span>課程影片示範區</span><small>此版本使用文字片段示範時間定位</small></div></div><div className="panel"><h3>課程影片重點</h3>{selected.videos?.map(v=><div className="segment" key={v.id}><span className="time"><Clock3 size={14}/>{Math.floor(v.startSec/60)}:{String(v.startSec%60).padStart(2,'0')}</span><div><b>{v.title}</b><p>{v.text}</p></div></div>)}</div></div><div className="panel ai-panel"><div className="ai-heading"><div className="ai-icon"><BrainCircuit/></div><div><b>AI 課程助教</b><small>依據課程逐字稿回答 · 模擬模式</small></div><span className="live">● READY</span></div><div className="chat-empty"><div className="chat-symbol"><BrainCircuit size={25}/></div><b>想了解這堂課的什麼內容？</b><p>輸入問題，系統會搜尋相關片段並附上影片時間。</p><div className="suggestions">{['這堂課的核心觀念是什麼？','請解釋主鍵與外鍵','SQL 的 WHERE 有什麼用途？'].map(q=><button key={q} onClick={()=>setQuestion(q)}>{q}</button>)}</div></div>{answer&&<div className="answer"><b>助教回答</b><p>{answer.answer}</p>{answer.citations?.map(c=><span className="citation" key={c.segmentId}><Clock3 size={14}/>{c.title} · {Math.floor(c.startSec/60)}:{String(c.startSec%60).padStart(2,'0')}</span>)}</div>}<div className="askbox"><textarea value={question} onChange={e=>setQuestion(e.target.value)} placeholder="輸入你想詢問的課程問題..." rows="3"/><button onClick={ask} disabled={loading}>{loading?'搜尋中':'送出問題'} <Send size={16}/></button></div></div></div></section>:tab==='manage'?<section className="panel"><h3>建立新課程</h3><div className="inline-form"><input value={newTitle} onChange={e=>setNewTitle(e.target.value)} placeholder="輸入課程名稱"/><button onClick={addCourse}>新增課程</button></div><p className="muted">此示範版可新增課程；正式版本會加入影片上傳、修課名單與發布狀態管理。</p></section>:tab==='admin'?<section className="stats-grid"><div className="stat"><Users/><small>示範使用者</small><strong>3</strong></div><div className="stat"><BookOpen/><small>課程數量</small><strong>{courses.length}</strong></div><div className="stat"><BrainCircuit/><small>AI 問答引擎</small><strong>Demo RAG</strong></div></section>:<><section className="hero"><div><span className="pill">✦ YOUR PERSONAL LEARNING SPACE</span><h1>把複習變得更有效率。</h1><p>不用反覆拖曳影片時間軸，直接提問，快速找到課程中的關鍵知識。</p><button onClick={()=>setTab('courses')}>探索課程 <ArrowRight size={16}/></button></div><div className="hero-graphic"><div className="ring"/><div className="hero-brain"><BrainCircuit size={72}/></div><div className="mini-card">AI KNOWLEDGE MATCH <b>課程片段已就緒</b></div></div></section><div className="section-head"><div><span className="eyebrow">CONTINUE LEARNING</span><h3>我的課程</h3></div><button className="text-btn" onClick={()=>setTab('courses')}>查看全部 →</button></div><section className="course-cards">{courses.map((c,i)=><article className="course-card" key={c.id} onClick={async()=>{try{const r=await fetch(API+'/courses/'+c.id);setSelected(await r.json());setAnswer(null)}catch{setSelected(c)}}}><div className={'course-cover cover'+i}><span>{i===0?'DATABASE':'NETWORK'}</span><BookOpen size={36}/></div><div className="course-info"><span className="tag">已發布課程</span><h3>{c.title}</h3><p>{c.description}</p><div className="course-foot"><span><PlayCircle size={14}/> 示範學習片段</span><b>進入課程 →</b></div></div></article>)}</section></>}
- </main></div>
+
+import React, { useEffect, useState } from 'react';
+
+import {
+  BookOpen,
+  BrainCircuit,
+  LayoutDashboard,
+  LogOut,
+  ShieldCheck,
+  PlayCircle,
+  Users,
+  PlusCircle,
+  Clock3,
+  ArrowRight,
+  Send
+} from 'lucide-react';
+
+import { AuthProvider, useAuth } from './AuthContext';
+import Login from './Login';
+import Register from './Register';
+import ForgotPassword from './ForgotPassword';
+import ResetPassword from './ResetPassword';
+
+import {
+  getCourses,
+  getCourse,
+  createCourse,
+  askQuestion,
+  getAdminOverview
+} from './api';
+
+// 正式登入系統入口
+export default function App() {
+  return (
+    <AuthProvider>
+      <StudyFlow />
+    </AuthProvider>
+  );
+}
+
+function StudyFlow() {
+  const {
+    user,
+    profile,
+    role,
+    loading,
+    profileLoading,
+    profileError,
+    error,
+    isRecovery,
+    signOut,
+    finishRecovery
+  } = useAuth();
+
+  const [authPage, setAuthPage] = useState('login');
+
+  async function logout() {
+    try {
+      await signOut();
+      setAuthPage('login');
+    } catch (error) {
+      alert(error.message);
+    }
+  }
+
+  if (loading) {
+    return (
+      <main className="login">
+        <div className="login-card">
+          <h2>StudyFlow AI</h2>
+          <p>正在確認登入狀態...</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (isRecovery && user) {
+    return (
+      <ResetPassword onSuccess={finishRecovery} />
+    );
+  }
+
+  if (!user) {
+    return (
+      <main className="login">
+        <div className="login-card">
+          <div className="brand">
+            <div className="brand-icon">
+              <BrainCircuit />
+            </div>
+            <div>
+              <b>StudyFlow AI</b>
+              <small>智慧課程影片學習平台</small>
+            </div>
+          </div>
+
+          {error && <p role="alert">{error}</p>}
+
+          {authPage === 'login' && <Login />}
+
+          {authPage === 'register' && <Register />}
+
+          {authPage === 'forgot' && <ForgotPassword />}
+
+          <div className="login-actions">
+            {authPage === 'login' ? (
+              <>
+                <button
+                  className="secondary"
+                  onClick={() => setAuthPage('register')}
+                >
+                  註冊新帳號
+                </button>
+
+                <button
+                  className="secondary"
+                  onClick={() => setAuthPage('forgot')}
+                >
+                  忘記密碼
+                </button>
+              </>
+            ) : (
+              <button
+                className="secondary"
+                onClick={() => setAuthPage('login')}
+              >
+                返回會員登入
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="login-art">
+          <div className="orb orb1" />
+          <div className="orb orb2" />
+
+          <div className="floating">
+            <BookOpen size={22} />
+            <span>課程知識庫</span>
+            <strong>搜尋 · 理解 · 回看</strong>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (profileLoading) {
+    return (
+      <main className="login">
+        <div className="login-card">
+          <h2>正在載入使用者資料...</h2>
+        </div>
+      </main>
+    );
+  }
+
+  if (
+    profileError ||
+    !profile ||
+    !['student', 'teacher', 'admin'].includes(role)
+  ) {
+    return (
+      <main className="login">
+        <div className="login-card">
+          <h2>無法載入使用者資料</h2>
+          <p>{profileError || '找不到有效的使用者角色'}</p>
+          <button onClick={logout}>登出</button>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <Workspace
+      key={user.id}
+      user={user}
+      profile={profile}
+      role={role}
+      logout={logout}
+    />
+  );
+}
+
+// 正式學習平台
+function Workspace({ user, profile, role, logout }) {
+  const [courses, setCourses] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState('home');
+  const [newTitle, setNewTitle] = useState('');
+  const [overview, setOverview] = useState(null);
+  const [apiError, setApiError] = useState('');
+  const [courseLoading, setCourseLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+
+  const name =
+    profile.full_name ||
+    profile.name ||
+    user.email ||
+    '使用者';
+
+  const roleLabel = {
+    student: '學生',
+    teacher: '教師',
+    admin: '管理員'
+  }[role];
+
+  async function load() {
+    setCourseLoading(true);
+    setApiError('');
+
+    try {
+      const data = await getCourses();
+
+      if (!Array.isArray(data)) {
+        throw new Error('課程資料格式錯誤');
+      }
+
+      setCourses(data);
+    } catch (error) {
+      setApiError(error.message);
+    } finally {
+      setCourseLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, [user.id]);
+
+  async function openCourse(id) {
+    setApiError('');
+
+    try {
+      const data = await getCourse(id);
+      setSelected(data);
+      setQuestion('');
+      setAnswer(null);
+    } catch (error) {
+      setApiError(error.message);
+    }
+  }
+
+  async function ask() {
+    if (!question.trim() || !selected || loading) return;
+
+    setLoading(true);
+    setAnswer(null);
+
+    try {
+      const data = await askQuestion(
+        selected.id,
+        question.trim()
+      );
+
+      setAnswer(data);
+    } catch (error) {
+      setAnswer({
+        answer: error.message,
+        citations: []
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function addCourse() {
+    if (
+      !newTitle.trim() ||
+      role !== 'teacher' ||
+      creating
+    ) return;
+
+    setCreating(true);
+    setApiError('');
+
+    try {
+      await createCourse({
+        title: newTitle.trim(),
+        description: '由教師建立的課程'
+      });
+
+      setNewTitle('');
+      await load();
+    } catch (error) {
+      setApiError(error.message);
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function navigate(nextTab) {
+    if (nextTab === 'admin' && role !== 'admin') return;
+    if (nextTab === 'manage' && role !== 'teacher') return;
+
+    setTab(nextTab);
+    setSelected(null);
+    setAnswer(null);
+    setApiError('');
+
+    if (nextTab === 'admin') {
+      setOverview(null);
+
+      try {
+        setOverview(await getAdminOverview());
+      } catch (error) {
+        setApiError(error.message);
+      }
+    }
+  }
+
+  return (
+    <div className="app">
+
+      {/* 左側選單 */}
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-icon">
+            <BrainCircuit />
+          </div>
+
+          <div>
+            <b>StudyFlow AI</b>
+            <small>LEARNING PLATFORM</small>
+          </div>
+        </div>
+
+        <div className="nav-label">WORKSPACE</div>
+
+        <button
+          className={tab === 'home' ? 'nav active' : 'nav'}
+          onClick={() => navigate('home')}
+        >
+          <LayoutDashboard size={18} />
+          學習總覽
+        </button>
+
+        <button
+          className={tab === 'courses' ? 'nav active' : 'nav'}
+          onClick={() => navigate('courses')}
+        >
+          <BookOpen size={18} />
+          課程探索
+        </button>
+
+        {role === 'teacher' && (
+          <button
+            className={tab === 'manage' ? 'nav active' : 'nav'}
+            onClick={() => navigate('manage')}
+          >
+            <PlusCircle size={18} />
+            課程管理
+          </button>
+        )}
+
+        {role === 'admin' && (
+          <button
+            className={tab === 'admin' ? 'nav active' : 'nav'}
+            onClick={() => navigate('admin')}
+          >
+            <ShieldCheck size={18} />
+            系統管理
+          </button>
+        )}
+
+        <div className="sidebar-bottom">
+          <div className="user-mini">
+            <div className="avatar">{name[0]}</div>
+
+            <div>
+              <b>{name}</b>
+              <small>{roleLabel} · 已驗證帳號</small>
+            </div>
+          </div>
+
+          <button className="logout" onClick={logout}>
+            <LogOut size={16} />
+            登出
+          </button>
+        </div>
+      </aside>
+
+      {/* 主要內容 */}
+      <main className="content">
+        <header>
+          <div>
+            <span className="eyebrow">
+              STUDY WORKSPACE / {roleLabel}
+            </span>
+
+            <h2>
+              {selected
+                ? selected.title
+                : tab === 'admin'
+                ? '系統管理'
+                : tab === 'manage'
+                ? '課程管理'
+                : '您好，' + name}
+            </h2>
+          </div>
+
+          <div className="top-right">
+            <span className="status-dot" />
+            STUDYFLOW AI 2.0
+            <div className="avatar">{name[0]}</div>
+          </div>
+        </header>
+
+        {apiError && (
+          <div className="panel" role="alert">
+            <b>系統提示</b>
+            <p>{apiError}</p>
+          </div>
+        )}
+
+        {/* 課程詳細內容 */}
+        {selected ? (
+          <section className="course-view">
+            <button
+              className="back"
+              onClick={() => {
+                setSelected(null);
+                setAnswer(null);
+              }}
+            >
+              ← 返回課程
+            </button>
+
+            <div className="course-grid">
+              <div>
+                <div className="video-box">
+                  <div className="video-play">
+                    <PlayCircle size={54} />
+                    <span>課程影片示範區</span>
+                    <small>課程逐字稿與時間定位</small>
+                  </div>
+                </div>
+
+                <div className="panel">
+                  <h3>課程影片重點</h3>
+
+                  {selected.videos?.map(v => (
+                    <div className="segment" key={v.id}>
+                      <span className="time">
+                        <Clock3 size={14} />
+                        {Math.floor(v.startSec / 60)}:
+                        {String(v.startSec % 60).padStart(2, '0')}
+                      </span>
+
+                      <div>
+                        <b>{v.title}</b>
+                        <p>{v.text}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* AI 課程助教 */}
+              <div className="panel ai-panel">
+                <div className="ai-heading">
+                  <div className="ai-icon">
+                    <BrainCircuit />
+                  </div>
+
+                  <div>
+                    <b>AI 課程助教</b>
+                    <small>課程逐字稿檢索 · 模擬模式</small>
+                  </div>
+
+                  <span className="live">● READY</span>
+                </div>
+
+                <div className="chat-empty">
+                  <div className="chat-symbol">
+                    <BrainCircuit size={25} />
+                  </div>
+
+                  <b>想了解這堂課的什麼內容？</b>
+
+                  <p>
+                    輸入問題，系統會搜尋相關課程片段。
+                  </p>
+
+                  <div className="suggestions">
+                    {[
+                      '這堂課的核心觀念是什麼？',
+                      '請整理這堂課的重點',
+                      '這堂課有哪些重要概念？'
+                    ].map(q => (
+                      <button
+                        key={q}
+                        onClick={() => setQuestion(q)}
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {answer && (
+                  <div className="answer">
+                    <b>助教回答</b>
+                    <p>{answer.answer}</p>
+
+                    {answer.citations?.map(c => (
+                      <span
+                        className="citation"
+                        key={c.segmentId}
+                      >
+                        <Clock3 size={14} />
+                        {c.title} ·
+                        {Math.floor(c.startSec / 60)}:
+                        {String(c.startSec % 60).padStart(2, '0')}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="askbox">
+                  <textarea
+                    value={question}
+                    onChange={e => setQuestion(e.target.value)}
+                    placeholder="輸入你想詢問的課程問題..."
+                    rows="3"
+                  />
+
+                  <button
+                    onClick={ask}
+                    disabled={loading}
+                  >
+                    {loading ? '搜尋中...' : '送出問題'}
+                    <Send size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        ) : tab === 'manage' && role === 'teacher' ? (
+
+          /* 教師課程管理 */
+          <section className="panel">
+            <h3>建立新課程</h3>
+
+            <div className="inline-form">
+              <input
+                value={newTitle}
+                onChange={e => setNewTitle(e.target.value)}
+                placeholder="輸入課程名稱"
+              />
+
+              <button
+                onClick={addCourse}
+                disabled={creating}
+              >
+                {creating ? '建立中...' : '新增課程'}
+              </button>
+            </div>
+
+            <p className="muted">
+              目前支援課程建立，影片上傳功能將於後續版本加入。
+            </p>
+          </section>
+
+        ) : tab === 'admin' && role === 'admin' ? (
+
+          /* 管理員系統總覽 */
+          <section className="stats-grid">
+            <div className="stat">
+              <Users />
+              <small>使用者數量</small>
+              <strong>{overview?.users ?? '—'}</strong>
+            </div>
+
+            <div className="stat">
+              <BookOpen />
+              <small>課程數量</small>
+              <strong>{overview?.courses ?? '—'}</strong>
+            </div>
+
+            <div className="stat">
+              <BrainCircuit />
+              <small>問答紀錄</small>
+              <strong>{overview?.questions ?? '—'}</strong>
+            </div>
+          </section>
+
+        ) : (
+
+          /* 學習首頁 */
+          <>
+            <section className="hero">
+              <div>
+                <span className="pill">
+                  ✦ YOUR PERSONAL LEARNING SPACE
+                </span>
+
+                <h1>把複習變得更有效率。</h1>
+
+                <p>
+                  不用反覆拖曳影片時間軸，直接提問，
+                  快速找到課程中的關鍵知識。
+                </p>
+
+                <button onClick={() => navigate('courses')}>
+                  探索課程
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+
+              <div className="hero-graphic">
+                <div className="ring" />
+
+                <div className="hero-brain">
+                  <BrainCircuit size={72} />
+                </div>
+
+                <div className="mini-card">
+                  AI KNOWLEDGE MATCH
+                  <b>課程片段學習</b>
+                </div>
+              </div>
+            </section>
+
+            <div className="section-head">
+              <div>
+                <span className="eyebrow">
+                  CONTINUE LEARNING
+                </span>
+                <h3>我的課程</h3>
+              </div>
+
+              <button
+                className="text-btn"
+                onClick={load}
+              >
+                重新整理 →
+              </button>
+            </div>
+
+            {courseLoading && <p>正在載入課程...</p>}
+
+            {!courseLoading && !courses.length && (
+              <p>目前沒有可顯示的課程。</p>
+            )}
+
+            <section className="course-cards">
+              {courses.map((c, i) => (
+                <article
+                  className="course-card"
+                  key={c.id}
+                  onClick={() => openCourse(c.id)}
+                >
+                  <div className={'course-cover cover' + (i % 2)}>
+                    <span>COURSE {i + 1}</span>
+                    <BookOpen size={36} />
+                  </div>
+
+                  <div className="course-info">
+                    <span className="tag">課程學習</span>
+
+                    <h3>{c.title}</h3>
+                    <p>{c.description}</p>
+
+                    <div className="course-foot">
+                      <span>
+                        <PlayCircle size={14} />
+                        學習片段
+                      </span>
+
+                      <b>進入課程 →</b>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </section>
+          </>
+        )}
+      </main>
+    </div>
+  );
 }

@@ -7,15 +7,22 @@ import React, {
 } from 'react';
 
 import { supabase } from './supabase';
+import { getProfile } from './profile';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+
   const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [profileError, setProfileError] = useState(null);
   const [isRecovery, setIsRecovery] = useState(false);
+
+  const userId = user?.id ?? null;
 
   useEffect(() => {
     let active = true;
@@ -70,6 +77,48 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    setProfile(null);
+    setProfileError(null);
+
+    if (!userId) {
+      setProfileLoading(false);
+      return;
+    }
+
+    setProfileLoading(true);
+
+    getProfile(userId)
+      .then((data) => {
+        if (active) {
+          setProfile(data);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setProfileError(error.message);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setProfileLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  const currentProfile =
+    userId && profile?.id === userId
+      ? profile
+      : null;
+
+  const role = currentProfile?.role ?? null;
+
   async function signOut() {
     const { error } = await supabase.auth.signOut();
 
@@ -85,9 +134,16 @@ export function AuthProvider({ children }) {
       value={{
         session,
         user,
+        profile: currentProfile,
+        role,
         loading,
+        profileLoading,
         error,
+        profileError,
         isRecovery,
+        isStudent: role === 'student',
+        isTeacher: role === 'teacher',
+        isAdmin: role === 'admin',
         signOut,
         finishRecovery
       }}

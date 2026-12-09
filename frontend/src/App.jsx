@@ -488,11 +488,13 @@ function Workspace({ user, profile, role, logout }) {
 
                   {selected.transcripts?.map(v => (
                     <div className="segment" key={v.id}>
-                      <span className="time">
+                      <button className="time" type="button"
+                        aria-label={v.title + "，跳到 " + v.startSec + " 秒"}
+                        onClick={() => playerRef.current?.playAt(v.videoId, v.startSec)}>
                         <Clock3 size={14} />
                         {Math.floor(v.startSec / 60)}:
                         {String(v.startSec % 60).padStart(2, '0')}
-                      </span>
+                      </button>
 
                       <div>
                         <b>{v.title}</b>

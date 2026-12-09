@@ -1,6 +1,10 @@
 
 import { supabase } from './supabase';
 
+const staging = import.meta.env.MODE === 'staging'
+  ? import('./stagingApi')
+  : null;
+
 const API_URL = (
   import.meta.env.VITE_API_URL ||
   'http://localhost:4000/api'
@@ -67,11 +71,13 @@ export async function apiRequest(path, options = {}) {
 
 // 取得所有課程
 export function getCourses() {
+  if (staging) return staging.then(api => api.getCourses());
   return apiRequest('/courses');
 }
 
 // 取得指定課程
 export function getCourse(id) {
+  if (staging) return staging.then(api => api.getCourse(id));
   return apiRequest(
     `/courses/${encodeURIComponent(id)}`
   );
@@ -102,6 +108,7 @@ export function getAdminOverview() {
 }
 
 export function getPlayback(courseId, videoId) {
+  if (staging) return staging.then(api => api.getPlayback(courseId, videoId));
   return apiRequest(
     `/courses/${encodeURIComponent(courseId)}/videos/${encodeURIComponent(videoId)}/playback`,
     { cache: 'no-store' }
@@ -109,5 +116,6 @@ export function getPlayback(courseId, videoId) {
 }
 
 export function getQuestionHistory(courseId) {
+  if (staging) return staging.then(api => api.getQuestionHistory(courseId));
   return apiRequest(`/courses/${encodeURIComponent(courseId)}/qa-history`, { cache: 'no-store' });
 }

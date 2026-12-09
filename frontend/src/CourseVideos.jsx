@@ -106,10 +106,21 @@ export default function CourseVideos({ course, canAddVideo, onVideoAdded, player
       {studentId && progressError && <p role="status">目前無法同步觀看進度，仍可繼續播放。</p>}
       {playError && <p role="alert">{playError}</p>}
       {youtube && <>
-        <iframe title={course.videos.find(video => video.id === videoId)?.title || 'YouTube 影片'}
-          src={`https://www.youtube-nocookie.com/embed/${youtube}?start=${startAt}`}
-          referrerPolicy="strict-origin-when-cross-origin" allowFullScreen
-          style={{ width: '100%', aspectRatio: '16 / 9', border: 0 }} />
+        <YouTubePlayer
+          key={playbackVersion}
+          id={youtube}
+          title={course.videos.find(video => video.id === videoId)?.title || 'YouTube 影片'}
+          startAt={startAt}
+          onPosition={studentId ? position => {
+            if (Number.isFinite(position) && request.current === playbackVersion) {
+              lastSample.current = { id: videoId, position };
+            }
+            persist(videoId, position);
+          } : undefined}
+          onUnavailable={() => {
+            if (request.current === playbackVersion) setProgressError(true);
+          }}
+        />
         <a href={`https://www.youtube.com/watch?v=${youtube}&t=${startAt}s`} target="_blank" rel="noreferrer">在 YouTube 開啟</a>
       </>}
       {url && !youtube && (

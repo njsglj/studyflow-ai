@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import {
   BookOpen,
@@ -17,6 +17,7 @@ import {
 
 import { AuthProvider, useAuth } from './AuthContext';
 import Login from './Login';
+import CourseVideos from './CourseVideos';
 import Register from './Register';
 import ForgotPassword from './ForgotPassword';
 import ResetPassword from './ResetPassword';
@@ -26,6 +27,7 @@ import {
   getCourse,
   createCourse,
   askQuestion,
+  getQuestionHistory,
   getAdminOverview
 } from './api';
 
@@ -181,12 +183,49 @@ function StudyFlow() {
   );
 }
 
+function QuestionHistory({ courseId, latestAnswer, onSelect }) {
+  const [history, setHistory] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getQuestionHistory(courseId).then(rows => {
+      if (active) {
+        setHistory(rows);
+        setError('');
+      }
+    }).catch(() => {
+      if (active) setError('目前無法載入問答紀錄。');
+    });
+    return () => { active = false; };
+  }, [courseId, latestAnswer]);
+
+  return (
+    <details>
+      <summary>我的問答紀錄</summary>
+      {error ? <p role="status">{error}</p> : history === null ? <p>載入中…</p> :
+        history.length === 0 ? <p>這門課還沒有問答紀錄。</p> : (
+          <ul>
+            {history.map(record => (
+              <li key={record.id}>
+                <button className="text-btn" type="button" onClick={() => onSelect(record)}>
+                  {record.question}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+    </details>
+  );
+}
+
 // 正式學習平台
 function Workspace({ user, profile, role, logout }) {
   const [courses, setCourses] = useState([]);
   const [selected, setSelected] = useState(null);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState(null);
+  const playerRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('home');
   const [newTitle, setNewTitle] = useState('');
@@ -255,9 +294,10 @@ function Workspace({ user, profile, role, logout }) {
         question.trim()
       );
 
-      setAnswer(data);
+      setAnswer({ ...data, courseId: selected.id });
     } catch (error) {
       setAnswer({
+        courseId: selected.id,
         answer: error.message,
         citations: []
       });
@@ -403,7 +443,7 @@ function Workspace({ user, profile, role, logout }) {
 
           <div className="top-right">
             <span className="status-dot" />
-            STUDYFLOW AI 2.0
+            STUDYFLOW AI 3.0
             <div className="avatar">{name[0]}</div>
           </div>
         </header>
@@ -430,24 +470,31 @@ function Workspace({ user, profile, role, logout }) {
 
             <div className="course-grid">
               <div>
-                <div className="video-box">
-                  <div className="video-play">
-                    <PlayCircle size={54} />
-                    <span>課程影片示範區</span>
-                    <small>課程逐字稿與時間定位</small>
-                  </div>
-                </div>
+                <CourseVideos
+                  key={selected.id}
+                  course={selected}
+                  playerRef={playerRef}
+                  studentId={role === 'student' ? user.id : undefined}
+                  canAddVideo={role === 'teacher' && selected.teacherId === user.id}
+                  onVideoAdded={video => setSelected(current =>
+                    current?.id === selected.id
+                      ? { ...current, videos: [...current.videos, video] }
+                      : current
+                  )}
+                />
 
                 <div className="panel">
                   <h3>課程影片重點</h3>
 
-                  {selected.videos?.map(v => (
+                  {selected.transcripts?.map(v => (
                     <div className="segment" key={v.id}>
-                      <span className="time">
+                      <button className="time" type="button"
+                        aria-label={v.title + "，跳到 " + v.startSec + " 秒"}
+                        onClick={() => playerRef.current?.playAt(v.videoId, v.startSec)}>
                         <Clock3 size={14} />
                         {Math.floor(v.startSec / 60)}:
                         {String(v.startSec % 60).padStart(2, '0')}
-                      </span>
+                      </button>
 
                       <div>
                         <b>{v.title}</b>
@@ -459,7 +506,7 @@ function Workspace({ user, profile, role, logout }) {
               </div>
 
               {/* AI 課程助教 */}
-              <div className="panel ai-panel">
+              {selected.canPlay && <div className="panel ai-panel">
                 <div className="ai-heading">
                   <div className="ai-icon">
                     <BrainCircuit />
@@ -467,7 +514,7 @@ function Workspace({ user, profile, role, logout }) {
 
                   <div>
                     <b>AI 課程助教</b>
-                    <small>課程逐字稿檢索 · 模擬模式</small>
+                    <small>課程逐字稿檢索</small>
                   </div>
 
                   <span className="live">● READY</span>
@@ -500,24 +547,35 @@ function Workspace({ user, profile, role, logout }) {
                   </div>
                 </div>
 
-                {answer && (
+                {answer?.courseId === selected.id && (
                   <div className="answer">
                     <b>助教回答</b>
                     <p>{answer.answer}</p>
+                    {answer.historySaved === false && <p role="status">本次回答未儲存至問答紀錄。</p>}
 
                     {answer.citations?.map(c => (
-                      <span
+                      <button
                         className="citation"
+                        type="button"
                         key={c.segmentId}
+                        disabled={!selected.videos.some(video => video.id === c.videoId)}
+                        onClick={() => playerRef.current?.playAt(c.videoId, c.startSec)}
                       >
                         <Clock3 size={14} />
                         {c.title} ·
                         {Math.floor(c.startSec / 60)}:
                         {String(c.startSec % 60).padStart(2, '0')}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 )}
+
+                <QuestionHistory
+                  key={selected.id}
+                  courseId={selected.id}
+                  latestAnswer={answer?.courseId === selected.id && answer.historySaved ? answer.id : null}
+                  onSelect={record => setAnswer({ ...record, courseId: selected.id })}
+                />
 
                 <div className="askbox">
                   <textarea
@@ -535,7 +593,7 @@ function Workspace({ user, profile, role, logout }) {
                     <Send size={16} />
                   </button>
                 </div>
-              </div>
+              </div>}
             </div>
           </section>
 
@@ -560,9 +618,12 @@ function Workspace({ user, profile, role, logout }) {
               </button>
             </div>
 
-            <p className="muted">
-              目前支援課程建立，影片上傳功能將於後續版本加入。
-            </p>
+            <h3>我的教學課程</h3>
+            {courses.filter(course => course.teacherId === user.id).map(course => (
+              <button key={course.id} className="secondary" onClick={() => openCourse(course.id)}>
+                {course.title}
+              </button>
+            ))}
           </section>
 
         ) : tab === 'admin' && role === 'admin' ? (
@@ -583,7 +644,7 @@ function Workspace({ user, profile, role, logout }) {
 
             <div className="stat">
               <BrainCircuit />
-              <small>問答紀錄</small>
+              <small>我的問答紀錄</small>
               <strong>{overview?.questions ?? '—'}</strong>
             </div>
           </section>

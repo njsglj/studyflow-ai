@@ -1,9 +1,13 @@
 
 import { supabase } from './supabase';
 
+const staging = import.meta.env.MODE === 'staging'
+  ? import('./stagingApi')
+  : null;
+
 const API_URL = (
   import.meta.env.VITE_API_URL ||
-  'https://studyflow-api-e8c4.onrender.com/api'
+  'http://localhost:4000/api'
 ).replace(/\/+$/, '');
 
 // 統一處理 API 請求
@@ -67,11 +71,13 @@ export async function apiRequest(path, options = {}) {
 
 // 取得所有課程
 export function getCourses() {
+  if (staging) return staging.then(api => api.getCourses());
   return apiRequest('/courses');
 }
 
 // 取得指定課程
 export function getCourse(id) {
+  if (staging) return staging.then(api => api.getCourse(id));
   return apiRequest(
     `/courses/${encodeURIComponent(id)}`
   );
@@ -79,6 +85,7 @@ export function getCourse(id) {
 
 // 建立課程
 export function createCourse(course) {
+  if (staging) return staging.then(api => api.createCourse(course));
   return apiRequest('/courses', {
     method: 'POST',
     body: JSON.stringify(course)
@@ -87,6 +94,7 @@ export function createCourse(course) {
 
 // AI 課程問答
 export function askQuestion(courseId, question) {
+  if (staging) return staging.then(api => api.askQuestion(courseId, question));
   return apiRequest('/qa', {
     method: 'POST',
     body: JSON.stringify({
@@ -98,5 +106,19 @@ export function askQuestion(courseId, question) {
 
 // 管理員總覽
 export function getAdminOverview() {
+  if (staging) return staging.then(api => api.getAdminOverview());
   return apiRequest('/admin/overview');
+}
+
+export function getPlayback(courseId, videoId) {
+  if (staging) return staging.then(api => api.getPlayback(courseId, videoId));
+  return apiRequest(
+    `/courses/${encodeURIComponent(courseId)}/videos/${encodeURIComponent(videoId)}/playback`,
+    { cache: 'no-store' }
+  );
+}
+
+export function getQuestionHistory(courseId) {
+  if (staging) return staging.then(api => api.getQuestionHistory(courseId));
+  return apiRequest(`/courses/${encodeURIComponent(courseId)}/qa-history`, { cache: 'no-store' });
 }

@@ -17,6 +17,7 @@ import {
 
 import { AuthProvider, useAuth } from './AuthContext';
 import Login from './Login';
+import CourseVideos from './CourseVideos';
 import Register from './Register';
 import ForgotPassword from './ForgotPassword';
 import ResetPassword from './ResetPassword';
@@ -403,7 +404,7 @@ function Workspace({ user, profile, role, logout }) {
 
           <div className="top-right">
             <span className="status-dot" />
-            STUDYFLOW AI 2.0
+            STUDYFLOW AI 3.0
             <div className="avatar">{name[0]}</div>
           </div>
         </header>
@@ -430,18 +431,21 @@ function Workspace({ user, profile, role, logout }) {
 
             <div className="course-grid">
               <div>
-                <div className="video-box">
-                  <div className="video-play">
-                    <PlayCircle size={54} />
-                    <span>課程影片示範區</span>
-                    <small>課程逐字稿與時間定位</small>
-                  </div>
-                </div>
+                <CourseVideos
+                  key={selected.id}
+                  course={selected}
+                  canUpload={role === 'teacher' && selected.teacherId === user.id}
+                  onUploaded={video => setSelected(current =>
+                    current?.id === selected.id
+                      ? { ...current, videos: [...current.videos, video] }
+                      : current
+                  )}
+                />
 
                 <div className="panel">
                   <h3>課程影片重點</h3>
 
-                  {selected.videos?.map(v => (
+                  {selected.transcripts?.map(v => (
                     <div className="segment" key={v.id}>
                       <span className="time">
                         <Clock3 size={14} />
@@ -459,7 +463,7 @@ function Workspace({ user, profile, role, logout }) {
               </div>
 
               {/* AI 課程助教 */}
-              <div className="panel ai-panel">
+              {selected.canPlay && <div className="panel ai-panel">
                 <div className="ai-heading">
                   <div className="ai-icon">
                     <BrainCircuit />
@@ -467,7 +471,7 @@ function Workspace({ user, profile, role, logout }) {
 
                   <div>
                     <b>AI 課程助教</b>
-                    <small>課程逐字稿檢索 · 模擬模式</small>
+                    <small>課程逐字稿檢索</small>
                   </div>
 
                   <span className="live">● READY</span>
@@ -535,7 +539,7 @@ function Workspace({ user, profile, role, logout }) {
                     <Send size={16} />
                   </button>
                 </div>
-              </div>
+              </div>}
             </div>
           </section>
 
@@ -560,9 +564,12 @@ function Workspace({ user, profile, role, logout }) {
               </button>
             </div>
 
-            <p className="muted">
-              目前支援課程建立，影片上傳功能將於後續版本加入。
-            </p>
+            <h3>我的教學課程</h3>
+            {courses.filter(course => course.teacherId === user.id).map(course => (
+              <button key={course.id} className="secondary" onClick={() => openCourse(course.id)}>
+                {course.title}
+              </button>
+            ))}
           </section>
 
         ) : tab === 'admin' && role === 'admin' ? (

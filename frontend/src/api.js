@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 
 const API_URL = (
   import.meta.env.VITE_API_URL ||
-  'https://studyflow-api-e8c4.onrender.com/api'
+  'http://localhost:4000/api'
 ).replace(/\/+$/, '');
 
 // 統一處理 API 請求
@@ -99,4 +99,11 @@ export function askQuestion(courseId, question) {
 // 管理員總覽
 export function getAdminOverview() {
   return apiRequest('/admin/overview');
+}
+
+export function getPlayback(courseId, videoId) {
+  return apiRequest(
+    `/courses/${encodeURIComponent(courseId)}/videos/${encodeURIComponent(videoId)}/playback`,
+    { cache: 'no-store' }
+  );
 }

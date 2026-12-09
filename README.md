@@ -1,74 +1,35 @@
 # StudyFlow AI
-智慧課程影片學習與問答平台（MVP）
 
-## 技術
-- Frontend: React + Vite
-- Backend: Node.js + Express
-- Demo data: in-memory（重啟後重置）
-- Future DB: MongoDB Atlas / Mongoose
-- Future AI: Gemini API adapter
+智慧課程影片學習與問答平台。3.0 開發版使用 Supabase Auth、Postgres 和私密 Storage。
 
-## 本版功能
-- 三種角色示範登入（student / teacher / admin）
-- 課程列表與課程影片頁
-- 模擬逐字稿片段檢索與問答
-- 回答附影片時間戳，可跳轉到指定秒數
-- 教師新增課程、管理影片片段
-- 管理員查看使用者與課程概況
+## 本機開發
 
-> 目前登入為課堂展示用的示範模式，不可用於正式個資或正式帳號。資料存在後端記憶體，伺服器重啟會重置。
+建議使用 Node.js 22.12 以上，並使用獨立的開發或測試 Supabase 專案。測試專案須具備既有的表、RLS、影片路徑限制與 Storage 政策。
 
-## 本機啟動
-需要 Node.js 20 或更新版本。
+### 後端（`backend`）
 
-### 1. 啟動後端
-```bash
-cd backend
-npm install
-npm run dev
-```
-後端預設 http://localhost:4000
+設定環境變數：
 
-### 2. 啟動前端（另一個終端）
-```bash
-cd frontend
-npm install
-npm run dev
-```
-前端預設 http://localhost:5173
+- `SUPABASE_URL` 和 `SUPABASE_PUBLISHABLE_KEY`
+- `CORS_ORIGIN=http://localhost:5173`
+- `PORT` 選填，預設為 4000
 
-## Demo 帳號
-任意密碼即可登入：
-- student@studyflow.demo
-- teacher@studyflow.demo
-- admin@studyflow.demo
+執行 `npm install` 及 `npm run dev`。健康檢查路徑為 `/api/health`。
 
-## 部署說明
-GitHub 用來保存原始碼；前端可部署至 Vercel。
-Express API 需部署至可執行 Node.js 的主機（例如 Render）。GitHub Pages 本身不會執行 Express 後端，也不提供永久資料庫。
+### 前端（`frontend`）
 
-### Render 後端
-- Root Directory: `backend`
-- Build Command: `npm install`
-- Start Command: `npm start`
-- Health Check Path: `/api/health`
-- 環境變數 `CORS_ORIGIN` 設定成 Vercel 網址
+在 `frontend/.env.local` 設定 `VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY` 及 `VITE_API_URL=http://localhost:4000/api`。前後端須連到同一個 Supabase 專案。
 
-### Vercel 前端
-- Root Directory: `frontend`
-- Framework: Vite
-- Build Command: `npm run build`
-- Output Directory: `dist`
-- Environment Variable: `VITE_API_URL` = Render API 網址 + `/api`
+執行 `npm install` 及 `npm run dev`。執行 `npm run build` 可驗證前端建置，執行 `node --test catalog.test.js`（在 `backend`）可驗證 API。API 測試以模擬回應覆蓋 Supabase Auth、PostgREST 與 Storage 呼叫。
 
-## 安全與上線前待辦
-- 改用 MongoDB Atlas，建立 Mongoose models 與索引
-- 使用 bcrypt 雜湊密碼、JWT 簽章與 refresh/session 管理
-- 以後端 middleware 驗證角色與課程修課權限
-- 設定 CORS 白名單、HTTPS、安全標頭、速率限制
-- API keys 僅放後端環境變數，不可放進前端或 GitHub
-- 影片使用已取得授權的素材；不可未經同意複製他人課程影片
-- 加入資料備份、刪除政策、錯誤監控及自動化測試
+## 既有 Supabase 設定
 
-## 參考設計
-本專案參考 FocusFlow AI 系統手冊的角色分工、課程／修課／影片／片段／問答資料概念，以及回答引用 timestamp 的設計；本專案程式碼與介面為重新實作。
+- 課程與影片使用 `courses`、`videos`、`enrollments`、`transcripts`。後端帶登入者權杖查詢，讓 Postgres RLS 套用到各項讀寫。
+- 教師可在「課程管理」開啟自己的課程並上傳 MP4（最大 50 MB）。物件位於私密 `course-videos` bucket，路徑為 `教師 UUID/課程 UUID/影片 UUID.mp4`。資料列使用 `videos.storage_path`，Storage 和資料表各自套用既有政策。
+- 學生須有已發布課程的選修紀錄才能取得播放連結。後端額外確認影片屬於指定課程，並以同一個登入者權杖向 Storage 申請 15 分鐘的 signed URL。到期後可按「重新載入影片」。已簽發的網址在到期前仍可使用。
+- 既有 `video_url` 為 HTTPS 的影片可在相同應用程式權限檢查後播放。這類網址的存取控制由原始網站負責。
+- 問答依據資料庫中的逐字稿做關鍵字檢索。問答紀錄持久化與學習進度屬後續功能。若 `qa_history` 的現有權限禁止查詢，管理員介面會以「—」顯示該統計。
+
+## 測試環境驗收
+
+以實際教師、已修課與未修課學生帳號驗證私密影片流程。教師上傳後須確認物件與影片資料列對應，已修課學生須能取得並播放短效網址。未修課、課程未發布、跨課程影片 ID 或使用登出帳號時，播放請求須遭拒。Storage 政策可另外在測試專案以實際使用者權杖驗證。

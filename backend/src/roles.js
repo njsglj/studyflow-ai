@@ -50,6 +50,7 @@ export function requireRole(...allowedRoles) {
         });
       }
 
+      req.db = client;
       req.profile = profile;
       req.role = profile.role;
 

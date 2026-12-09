@@ -2,18 +2,20 @@
 import express from 'express';
 import cors from 'cors';
 import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 
 import {
-  courses,
-  users,
-  segments,
-  questions
-} from './store.js';
+  canWatch, courseResponse, createCourse, findCourse,
+  listCourses, listTranscripts, listVideos, playbackUrl
+} from './catalog.js';
 
 import { requireAuth } from './auth.js';
 import { requireRole } from './roles.js';
 
-const app = express();
+export const app = express();
+
+const route = handler => (req, res, next) =>
+  Promise.resolve(handler(req, res)).catch(next);
 
 // ==============================
 // 1. CORS 與基本設定
@@ -48,7 +50,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'StudyFlow API',
-    version: '2.0.0',
+    version: '3.0.0',
     authentication: 'Supabase'
   });
 });
@@ -91,97 +93,52 @@ app.get(
   '/api/courses',
   requireAuth,
   allRoles,
-  (req, res) => {
-    const visibleCourses = courses.filter(course =>
-      course.status === 'published' ||
-      req.role === 'admin' ||
-      (
-        req.role === 'teacher' &&
-        course.teacherId === req.user.id
-      )
-    );
-
-    res.json(visibleCourses);
-  }
+  route(async (req, res) => {
+    res.json(await listCourses(req));
+  })
 );
 
-// ==============================
-// 6. 課程詳細資料
-// ==============================
+app.get('/api/courses/:id', requireAuth, allRoles, route(async (req, res) => {
+  const course = await findCourse(req, req.params.id);
+  if (!course) return res.status(404).json({ message: '課程不存在' });
 
-app.get(
-  '/api/courses/:id',
-  requireAuth,
-  allRoles,
-  (req, res) => {
-    const course = courses.find(
-      c => c.id === req.params.id
-    );
+  const canPlay = await canWatch(req, course);
+  const [videos, transcripts] = canPlay
+    ? await Promise.all([listVideos(req, course.id), listTranscripts(req, course.id)])
+    : [[], []];
 
-    if (!course) {
-      return res.status(404).json({
-        message: '課程不存在'
-      });
+  res.json({
+    ...courseResponse(course),
+    canPlay,
+    videos: videos.map(video => ({ id: video.id, title: video.title })),
+    transcripts
+  });
+}));
+
+app.get('/api/courses/:id/videos/:videoId/playback', requireAuth, allRoles,
+  route(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const course = await findCourse(req, req.params.id);
+    if (!course) return res.status(404).json({ message: '課程不存在' });
+    if (!(await canWatch(req, course))) {
+      return res.status(403).json({ message: '您沒有權限觀看此課程' });
     }
-
-    const allowed =
-      course.status === 'published' ||
-      req.role === 'admin' ||
-      (
-        req.role === 'teacher' &&
-        course.teacherId === req.user.id
-      );
-
-    if (!allowed) {
-      return res.status(403).json({
-        message: '您沒有權限查看此課程'
-      });
-    }
-
-    res.json({
-      ...course,
-      videos: segments.filter(
-        s => s.courseId === course.id
-      )
-    });
-  }
+    const url = await playbackUrl(req, course, req.params.videoId);
+    if (!url) return res.status(404).json({ message: '影片目前無法播放' });
+    res.json({ url });
+  })
 );
 
-// ==============================
-// 7. 建立課程
-// ==============================
-
-app.post(
-  '/api/courses',
-  requireAuth,
-  requireRole('teacher', 'admin'),
-  (req, res) => {
+app.post('/api/courses', requireAuth, requireRole('teacher', 'admin'),
+  route(async (req, res) => {
     const { title, description } = req.body || {};
-
-    if (
-      typeof title !== 'string' ||
-      !title.trim()
-    ) {
-      return res.status(400).json({
-        message: '請輸入課程名稱'
-      });
+    if (typeof title !== 'string' || !title.trim()) {
+      return res.status(400).json({ message: '請輸入課程名稱' });
     }
-
-    const course = {
-      id: randomUUID(),
-      title: title.trim(),
-      description:
-        typeof description === 'string'
-          ? description.trim()
-          : '',
-      teacherId: req.user.id,
-      status: 'published'
-    };
-
-    courses.unshift(course);
-
+    const course = await createCourse(req, title.trim(),
+      typeof description === 'string' ? description.trim() : '');
     res.status(201).json(course);
-  }
+  })
 );
 
 // ==============================
@@ -192,7 +149,7 @@ app.post(
   '/api/qa',
   requireAuth,
   allRoles,
-  (req, res) => {
+  route(async (req, res) => {
     const { courseId, question } = req.body || {};
 
     const userId = req.user.id;
@@ -206,9 +163,7 @@ app.post(
       });
     }
 
-    const course = courses.find(
-      c => c.id === courseId
-    );
+    const course = await findCourse(req, courseId);
 
     if (!course) {
       return res.status(404).json({
@@ -216,15 +171,7 @@ app.post(
       });
     }
 
-    const allowed =
-      course.status === 'published' ||
-      req.role === 'admin' ||
-      (
-        req.role === 'teacher' &&
-        course.teacherId === req.user.id
-      );
-
-    if (!allowed) {
+    if (!(await canWatch(req, course))) {
       return res.status(403).json({
         message: '您沒有權限使用此課程問答'
       });
@@ -283,9 +230,7 @@ app.post(
       ]
     };
 
-    const pool = segments.filter(
-      s => s.courseId === courseId
-    );
+    const pool = await listTranscripts(req, course.id);
 
     const overview =
       /^(這堂課|這門課|本課程)?(的)?(核心觀念|重點|摘要|概念|內容)(是什麼|有哪些|整理)?$/
@@ -293,14 +238,7 @@ app.post(
 
     const ranked = pool
       .map(s => {
-        const concepts = [
-          ...new Set([
-            ...s.keywords,
-            ...(s.id === 's3'
-              ? ['ORDER BY']
-              : [])
-          ])
-        ];
+        const concepts = [...new Set(s.keywords)];
 
         const hits = concepts.filter(k =>
           [k, ...(aliases[k] || [])]
@@ -375,8 +313,9 @@ app.post(
         ? 'answered'
         : 'no_match',
       citations: best.map(
-        ({ id, title, startSec, text }) => ({
+        ({ id, videoId, title, startSec, text }) => ({
           segmentId: id,
+          videoId,
           title,
           startSec,
           text
@@ -385,10 +324,8 @@ app.post(
       createdAt: new Date().toISOString()
     };
 
-    questions.unshift(record);
-
     res.json(record);
-  }
+  })
 );
 
 // ==============================
@@ -399,25 +336,19 @@ app.get(
   '/api/admin/overview',
   requireAuth,
   requireRole('admin'),
-  (_req, res) => {
-    res.json({
-      users: users.length,
-      courses: courses.length,
-      questions: questions.length,
-      roles: {
-        student: users.filter(
-          u => u.role === 'student'
-        ).length,
-        teacher: users.filter(
-          u => u.role === 'teacher'
-        ).length,
-        admin: users.filter(
-          u => u.role === 'admin'
-        ).length
-      },
-      dataSource: 'demo-memory'
-    });
-  }
+  route(async (req, res) => {
+    const count = async (table, role) => {
+      let query = req.db.from(table).select('id', { count: 'exact', head: true });
+      if (role) query = query.eq('role', role);
+      const { count, error } = await query;
+      return error ? null : count;
+    };
+    const [users, courses, questions, student, teacher, admin] = await Promise.all([
+      count('profiles'), count('courses'), count('qa_history'),
+      count('profiles', 'student'), count('profiles', 'teacher'), count('profiles', 'admin')
+    ]);
+    res.json({ users, courses, questions, roles: { student, teacher, admin }, dataSource: 'supabase' });
+  })
 );
 
 // ==============================
@@ -445,10 +376,7 @@ app.use((error, _req, res, _next) => {
 // 11. 啟動伺服器
 // ==============================
 
-const port = process.env.PORT || 4000;
-
-app.listen(port, () => {
-  console.log(
-    `StudyFlow API listening on ${port}`
-  );
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = process.env.PORT || 4000;
+  app.listen(port, () => console.log(`StudyFlow API listening on ${port}`));
+}

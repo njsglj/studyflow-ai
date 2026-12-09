@@ -29,7 +29,9 @@
 - 學生須有已發布課程的選修紀錄才能取得播放連結。後端確認影片屬於指定課程。舊版私密 MP4 以同一個登入者權杖向 Storage 申請 15 分鐘的 signed URL。到期後可按「重新載入影片」。已簽發的網址在到期前仍可使用。
 - 既有 `video_url` 為 HTTPS 的影片可在相同應用程式權限檢查後播放。這類網址的存取控制由原始網站負責。
 - 問答使用課程逐字稿。使用者可查看自己最近 20 筆課程問答，並點選引用跳到影片時間。
-- 開發或測試專案需套用 `supabase/migrations/20261209000100_qa_history.sql` 以開通問答歷史。資料庫須先有 `qa_history` 表及 `can_manage_course`、`get_user_role` 函式。尚未套用時，助教仍會顯示當次回答。學習進度記錄屬後續功能。
+- 開發或測試專案需套用 `supabase/migrations/20261209000100_qa_history.sql` 以開通問答歷史。資料庫須先有 `qa_history` 表及 `can_manage_course`、`get_user_role` 函式。尚未套用時，助教仍會顯示當次回答。
+
+觀看進度使用 `supabase/migrations/20261209000200_learning_progress.sql`，需先具備既有的 `learning_progress` 表與 `(student_id, video_id)` 唯一約束。已選課學生在站內播放 YouTube 或 MP4 時會儲存最近播放位置，換裝置登入同一帳號後可接續。此位置包含拖曳後的位置，不代表完成率。
 
 ## 測試環境驗收
 

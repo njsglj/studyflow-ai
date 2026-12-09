@@ -474,6 +474,7 @@ function Workspace({ user, profile, role, logout }) {
                   key={selected.id}
                   course={selected}
                   playerRef={playerRef}
+                  studentId={role === 'student' ? user.id : undefined}
                   canAddVideo={role === 'teacher' && selected.teacherId === user.id}
                   onVideoAdded={video => setSelected(current =>
                     current?.id === selected.id

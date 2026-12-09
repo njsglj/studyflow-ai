@@ -1,3 +1,4 @@
+import { answerFromTranscripts } from '../../backend/src/courseAnswer.js';
 import { supabase } from './supabase';
 import { getCurrentProfile } from './profile';
 
@@ -38,20 +39,11 @@ export async function getCourses() {
 
 export async function getCourse(id) {
   const { course, canPlay } = await courseAccess(id);
-  const [videos, transcriptRows] = canPlay ? await Promise.all([
+  const [videos, transcripts] = canPlay ? await Promise.all([
     read(supabase.from('videos').select('id,title').eq('course_id', id)
       .order('sort_order').order('created_at').order('id')),
-    read(supabase.from('transcripts')
-      .select('id,video_id,title,content,start_seconds,videos!inner(title,course_id)')
-      .eq('videos.course_id', id).order('start_seconds').order('id'))
+    getTranscripts(id)
   ]) : [[], []];
-  const transcripts = transcriptRows.map(row => ({
-    id: row.id,
-    videoId: row.video_id,
-    title: row.title || row.videos.title,
-    startSec: row.start_seconds,
-    text: row.content
-  }));
   return { ...courseSummary(course), canPlay, videos, transcripts };
 }
 
@@ -79,4 +71,38 @@ export async function getQuestionHistory(courseId) {
   return read(supabase.from('qa_history').select('id,question,answer,citations,created_at')
     .eq('user_id', profile.id).eq('course_id', courseId)
     .order('created_at', { ascending: false }).order('id').limit(20));
+}
+
+async function getTranscripts(courseId) {
+  const rows = await read(supabase.from('transcripts')
+    .select('id,video_id,title,content,keywords,start_seconds,videos!inner(title,course_id)')
+    .eq('videos.course_id', courseId).order('start_seconds').order('id'));
+  return rows.map(row => ({
+    id: row.id,
+    videoId: row.video_id,
+    title: row.title || row.videos.title,
+    startSec: row.start_seconds,
+    text: row.content,
+    keywords: row.keywords ?? []
+  }));
+}
+
+export async function askQuestion(courseId, question) {
+  const trimmed = question.trim();
+  if (!trimmed) throw new Error('請輸入問題。');
+  const { profile, canPlay } = await courseAccess(courseId);
+  if (!canPlay) throw new Error('您沒有權限使用此課程問答。');
+
+  const transcript = await getTranscripts(courseId);
+  const result = answerFromTranscripts(transcript, trimmed);
+  const id = crypto.randomUUID();
+  const { error } = await supabase.from('qa_history').insert({
+    id,
+    user_id: profile.id,
+    course_id: courseId,
+    question: trimmed,
+    answer: result.answer,
+    citations: result.citations
+  });
+  return { id, ...result, historySaved: !error };
 }

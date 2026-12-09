@@ -93,6 +93,7 @@ export function createCourse(course) {
 
 // AI 課程問答
 export function askQuestion(courseId, question) {
+  if (staging) return staging.then(api => api.askQuestion(courseId, question));
   return apiRequest('/qa', {
     method: 'POST',
     body: JSON.stringify({

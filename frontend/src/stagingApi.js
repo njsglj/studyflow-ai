@@ -37,6 +37,23 @@ export async function getCourses() {
   return courses.map(courseSummary);
 }
 
+export async function createCourse({ title, description }) {
+  const name = typeof title === 'string' ? title.trim() : '';
+  if (!name) throw new Error('請輸入課程名稱。');
+  const profile = await getCurrentProfile();
+  if (!profile || !['teacher', 'admin'].includes(profile.role)) {
+    throw new Error('您沒有權限建立課程。');
+  }
+  const { data, error } = await supabase.from('courses').insert({
+    title: name,
+    description: typeof description === 'string' ? description.trim() : '',
+    teacher_id: profile.id,
+    is_published: true
+  }).select(courseColumns).single();
+  if (error) throw new Error('無法建立測試課程，請確認課程權限後重試。');
+  return courseSummary(data);
+}
+
 export async function getCourse(id) {
   const { course, canPlay } = await courseAccess(id);
   const [videos, transcripts] = canPlay ? await Promise.all([

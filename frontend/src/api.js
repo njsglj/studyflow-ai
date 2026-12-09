@@ -85,6 +85,7 @@ export function getCourse(id) {
 
 // 建立課程
 export function createCourse(course) {
+  if (staging) return staging.then(api => api.createCourse(course));
   return apiRequest('/courses', {
     method: 'POST',
     body: JSON.stringify(course)

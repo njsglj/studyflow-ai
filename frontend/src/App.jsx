@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import {
   BookOpen,
@@ -27,6 +27,7 @@ import {
   getCourse,
   createCourse,
   askQuestion,
+  getQuestionHistory,
   getAdminOverview
 } from './api';
 
@@ -182,12 +183,49 @@ function StudyFlow() {
   );
 }
 
+function QuestionHistory({ courseId, latestAnswer, onSelect }) {
+  const [history, setHistory] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getQuestionHistory(courseId).then(rows => {
+      if (active) {
+        setHistory(rows);
+        setError('');
+      }
+    }).catch(() => {
+      if (active) setError('目前無法載入問答紀錄。');
+    });
+    return () => { active = false; };
+  }, [courseId, latestAnswer]);
+
+  return (
+    <details>
+      <summary>我的問答紀錄</summary>
+      {error ? <p role="status">{error}</p> : history === null ? <p>載入中…</p> :
+        history.length === 0 ? <p>這門課還沒有問答紀錄。</p> : (
+          <ul>
+            {history.map(record => (
+              <li key={record.id}>
+                <button className="text-btn" type="button" onClick={() => onSelect(record)}>
+                  {record.question}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+    </details>
+  );
+}
+
 // 正式學習平台
 function Workspace({ user, profile, role, logout }) {
   const [courses, setCourses] = useState([]);
   const [selected, setSelected] = useState(null);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState(null);
+  const playerRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('home');
   const [newTitle, setNewTitle] = useState('');
@@ -256,9 +294,10 @@ function Workspace({ user, profile, role, logout }) {
         question.trim()
       );
 
-      setAnswer(data);
+      setAnswer({ ...data, courseId: selected.id });
     } catch (error) {
       setAnswer({
+        courseId: selected.id,
         answer: error.message,
         citations: []
       });
@@ -434,6 +473,7 @@ function Workspace({ user, profile, role, logout }) {
                 <CourseVideos
                   key={selected.id}
                   course={selected}
+                  playerRef={playerRef}
                   canAddVideo={role === 'teacher' && selected.teacherId === user.id}
                   onVideoAdded={video => setSelected(current =>
                     current?.id === selected.id
@@ -504,24 +544,35 @@ function Workspace({ user, profile, role, logout }) {
                   </div>
                 </div>
 
-                {answer && (
+                {answer?.courseId === selected.id && (
                   <div className="answer">
                     <b>助教回答</b>
                     <p>{answer.answer}</p>
+                    {answer.historySaved === false && <p role="status">本次回答未儲存至問答紀錄。</p>}
 
                     {answer.citations?.map(c => (
-                      <span
+                      <button
                         className="citation"
+                        type="button"
                         key={c.segmentId}
+                        disabled={!selected.videos.some(video => video.id === c.videoId)}
+                        onClick={() => playerRef.current?.playAt(c.videoId, c.startSec)}
                       >
                         <Clock3 size={14} />
                         {c.title} ·
                         {Math.floor(c.startSec / 60)}:
                         {String(c.startSec % 60).padStart(2, '0')}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 )}
+
+                <QuestionHistory
+                  key={selected.id}
+                  courseId={selected.id}
+                  latestAnswer={answer?.courseId === selected.id && answer.historySaved ? answer.id : null}
+                  onSelect={record => setAnswer({ ...record, courseId: selected.id })}
+                />
 
                 <div className="askbox">
                   <textarea
@@ -590,7 +641,7 @@ function Workspace({ user, profile, role, logout }) {
 
             <div className="stat">
               <BrainCircuit />
-              <small>問答紀錄</small>
+              <small>我的問答紀錄</small>
               <strong>{overview?.questions ?? '—'}</strong>
             </div>
           </section>

@@ -1,10 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useImperativeHandle, useRef, useState } from 'react';
 import { getPlayback } from './api';
 import { supabase } from './supabase';
 
 import { youtubeId } from './youtube.js';
 
-export default function CourseVideos({ course, canAddVideo, onVideoAdded }) {
+export default function CourseVideos({ course, canAddVideo, onVideoAdded, playerRef }) {
   const [videoId, setVideoId] = useState('');
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
@@ -12,22 +12,28 @@ export default function CourseVideos({ course, canAddVideo, onVideoAdded }) {
   const resumeAt = useRef(0);
   const player = useRef(null);
   const youtube = youtubeId(url);
+  const request = useRef(0);
+  const [startAt, setStartAt] = useState(0);
 
-  async function play(id, resume = false) {
-    resumeAt.current = resume ? player.current?.currentTime || resumeAt.current : 0;
+  async function play(id, position = 0) {
+    const version = ++request.current;
+    resumeAt.current = Number.isFinite(position) ? Math.max(0, Math.floor(position)) : 0;
+    setStartAt(resumeAt.current);
     setVideoId(id);
     setUrl('');
     setPlayError('');
     setLoading(true);
     try {
       const { url } = await getPlayback(course.id, id);
-      setUrl(url);
+      if (version === request.current) setUrl(url);
     } catch (error) {
-      setPlayError(error.message);
+      if (version === request.current) setPlayError(error.message);
     } finally {
-      setLoading(false);
+      if (version === request.current) setLoading(false);
     }
   }
+
+  useImperativeHandle(playerRef, () => ({ playAt: play }));
 
   return (
     <section className="panel">
@@ -43,7 +49,7 @@ export default function CourseVideos({ course, canAddVideo, onVideoAdded }) {
             {course.videos.map(video => <option key={video.id} value={video.id}>{video.title}</option>)}
           </select>
           {videoId && (
-            <button className="secondary" disabled={loading} onClick={() => play(videoId, true)}>
+            <button className="secondary" disabled={loading} onClick={() => play(videoId, player.current?.currentTime ?? resumeAt.current)}>
               重新載入影片
             </button>
           )}
@@ -53,10 +59,10 @@ export default function CourseVideos({ course, canAddVideo, onVideoAdded }) {
       {playError && <p role="alert">{playError}</p>}
       {youtube && <>
         <iframe title={course.videos.find(video => video.id === videoId)?.title || 'YouTube 影片'}
-          src={`https://www.youtube-nocookie.com/embed/${youtube}`}
+          src={`https://www.youtube-nocookie.com/embed/${youtube}?start=${startAt}`}
           referrerPolicy="strict-origin-when-cross-origin" allowFullScreen
           style={{ width: '100%', aspectRatio: '16 / 9', border: 0 }} />
-        <a href={`https://www.youtube.com/watch?v=${youtube}`} target="_blank" rel="noreferrer">在 YouTube 開啟</a>
+        <a href={`https://www.youtube.com/watch?v=${youtube}&t=${startAt}s`} target="_blank" rel="noreferrer">在 YouTube 開啟</a>
       </>}
       {url && !youtube && (
         <video

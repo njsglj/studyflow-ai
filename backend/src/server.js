@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 import {
-  canWatch, courseResponse, createCourse, findCourse,
+  canWatch, checked, courseResponse, createCourse, findCourse,
   listCourses, listTranscripts, listVideos, playbackUrl
 } from './catalog.js';
 
@@ -145,6 +145,20 @@ app.post('/api/courses', requireAuth, requireRole('teacher', 'admin'),
 // 8. AI 課程智慧問答
 // ==============================
 
+app.get('/api/courses/:id/qa-history', requireAuth, allRoles, route(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const course = await findCourse(req, req.params.id);
+  if (!course) return res.status(404).json({ message: '課程不存在' });
+  if (!(await canWatch(req, course))) {
+    return res.status(403).json({ message: '您沒有權限查看課程問答紀錄' });
+  }
+  const rows = await checked(req.db.from('qa_history')
+    .select('id,question,answer,citations,created_at')
+    .eq('user_id', req.user.id).eq('course_id', course.id)
+    .order('created_at', { ascending: false }).order('id').limit(20));
+  res.json(rows);
+}));
+
 app.post(
   '/api/qa',
   requireAuth,
@@ -185,7 +199,7 @@ app.post(
 
     const query = normalize(question);
 
-    const aliases = {
+    const aliases = Object.assign(Object.create(null), {
       '主鍵': [
         'primary key',
         'pk',
@@ -228,7 +242,7 @@ app.post(
         '選取資料',
         '選擇資料'
       ]
-    };
+    });
 
     const pool = await listTranscripts(req, course.id);
 
@@ -324,7 +338,17 @@ app.post(
       createdAt: new Date().toISOString()
     };
 
-    res.json(record);
+    const { error } = await req.db.from('qa_history').insert({
+      id: record.id,
+      user_id: userId,
+      course_id: course.id,
+      question: record.question,
+      answer: record.answer,
+      citations: record.citations,
+      created_at: record.createdAt
+    });
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ ...record, historySaved: !error });
   })
 );
 

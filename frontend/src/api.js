@@ -107,3 +107,7 @@ export function getPlayback(courseId, videoId) {
     { cache: 'no-store' }
   );
 }
+
+export function getQuestionHistory(courseId) {
+  return apiRequest(`/courses/${encodeURIComponent(courseId)}/qa-history`, { cache: 'no-store' });
+}

@@ -48,6 +48,21 @@ globalThis.fetch = async (input, options) => {
             : token === 'Bearer path-mismatch' ? { ...video, storage_path: 'wrong/' + videoPath }
               : video
         ]);
+    case '/rest/v1/qa_history': {
+      if (options.method === 'POST') {
+        const body = JSON.parse(options.body);
+        assert.equal(body.user_id, actor);
+        assert.equal(body.course_id, courseId);
+        assert.equal(body.citations[0].videoId, videoId);
+        return token === 'Bearer history-denied'
+          ? Response.json({ code: '42501' }, { status: 403 })
+          : new Response(null, { status: 201 });
+      }
+      assert.equal(url.searchParams.get('user_id'), 'eq.' + actor);
+      assert.equal(url.searchParams.get('course_id'), 'eq.' + courseId);
+      assert.equal(url.searchParams.get('limit'), '20');
+      return reply([{ id: 'saved-record' }]);
+    }
     case '/rest/v1/transcripts':
       assert.equal(url.searchParams.get('videos.course_id'), 'eq.' + courseId);
       return reply([{ id: 'segment', video_id: videoId, start_seconds: 10,
@@ -131,7 +146,9 @@ test('QA uses the database transcript and returns the referenced video and time'
     method: 'POST', body: JSON.stringify({ courseId, question: 'SELECT 是什麼？' })
   });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).citations[0].startSec, 10);
+  const data = await response.json();
+  assert.equal(data.citations[0].startSec, 10);
+  assert.equal(data.historySaved, true);
 });
 
 test('preserves an existing HTTPS video URL and rejects inconsistent Storage paths', async () => {
@@ -140,4 +157,25 @@ test('preserves an existing HTTPS video URL and rejects inconsistent Storage pat
   const invalid = await send(playback, 'path-mismatch');
   assert.equal(invalid.status, 404);
   assert.equal(requests.at(-1).url.pathname, '/rest/v1/videos');
+});
+
+test('QA history is scoped to the authenticated user and course', async () => {
+  const response = await send(detail + '/qa-history?user_id=' + teacher, 'student');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await response.json(), [{ id: 'saved-record' }]);
+
+  const count = requests.length;
+  assert.equal((await send(detail + '/qa-history', 'unenrolled')).status, 403);
+  assert.ok(requests.slice(count).every(({ url }) => !url.pathname.endsWith('/qa_history')));
+});
+
+test('QA still returns its answer when history writes are unavailable', async () => {
+  const response = await send('/qa', 'history-denied', {
+    method: 'POST', body: JSON.stringify({ courseId, question: 'SELECT 是什麼？' })
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.historySaved, false);
+  assert.equal(data.citations[0].videoId, videoId);
 });

@@ -23,6 +23,13 @@ export async function requireAuth(req, res, next) {
 
     const { data, error } = await supabase.auth.getUser(token);
 
+
+    if (error && (error.status === 0 || error.status === 429 || error.status >= 500)) {
+      return res.status(503).json({
+        error: '課程伺服器暫時無法連線至登入服務，請稍後重試'
+      });
+    }
+
     if (error || !data?.user) {
       return res.status(401).json({
         error: '登入憑證無效或已過期'

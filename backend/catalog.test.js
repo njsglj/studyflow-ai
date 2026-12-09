@@ -24,7 +24,14 @@ globalThis.fetch = async (input, options) => {
   const value = record => new Headers(options.headers).get('accept')?.includes('vnd.pgrst.object')
     ? record : [record];
   switch (url.pathname) {
-    case '/auth/v1/user': return reply({ id: actor });
+    case '/auth/v1/user':
+      if (token === 'Bearer auth-unavailable') {
+        return Response.json({ message: 'Auth unavailable' }, { status: 503 });
+      }
+      if (token === 'Bearer invalid-token') {
+        return Response.json({ message: 'Invalid token' }, { status: 401 });
+      }
+      return reply({ id: actor });
     case '/rest/v1/profiles':
       return reply(value({ id: actor, role: actor === teacher || token === 'Bearer other-teacher' ? 'teacher' : 'student' }));
     case '/rest/v1/courses':
@@ -178,4 +185,13 @@ test('QA still returns its answer when history writes are unavailable', async ()
   const data = await response.json();
   assert.equal(data.historySaved, false);
   assert.equal(data.citations[0].videoId, videoId);
+});
+
+test('distinguishes an unavailable Supabase Auth service from an invalid token', async () => {
+  const unavailable = await send('/courses', 'auth-unavailable');
+  assert.equal(unavailable.status, 503);
+  assert.match((await unavailable.json()).error, /無法連線/);
+
+  const invalid = await send('/courses', 'invalid-token');
+  assert.equal(invalid.status, 401);
 });

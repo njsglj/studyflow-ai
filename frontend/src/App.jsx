@@ -434,8 +434,8 @@ function Workspace({ user, profile, role, logout }) {
                 <CourseVideos
                   key={selected.id}
                   course={selected}
-                  canUpload={role === 'teacher' && selected.teacherId === user.id}
-                  onUploaded={video => setSelected(current =>
+                  canAddVideo={role === 'teacher' && selected.teacherId === user.id}
+                  onVideoAdded={video => setSelected(current =>
                     current?.id === selected.id
                       ? { ...current, videos: [...current.videos, video] }
                       : current

@@ -2,15 +2,16 @@ import React, { useRef, useState } from 'react';
 import { getPlayback } from './api';
 import { supabase } from './supabase';
 
-const maxBytes = 50 * 1024 * 1024;
+import { youtubeId } from './youtube.js';
 
-export default function CourseVideos({ course, canUpload, onUploaded }) {
+export default function CourseVideos({ course, canAddVideo, onVideoAdded }) {
   const [videoId, setVideoId] = useState('');
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [playError, setPlayError] = useState('');
   const resumeAt = useRef(0);
   const player = useRef(null);
+  const youtube = youtubeId(url);
 
   async function play(id, resume = false) {
     resumeAt.current = resume ? player.current?.currentTime || resumeAt.current : 0;
@@ -50,7 +51,14 @@ export default function CourseVideos({ course, canUpload, onUploaded }) {
       )}
       {loading && <p role="status">正在載入影片…</p>}
       {playError && <p role="alert">{playError}</p>}
-      {url && (
+      {youtube && <>
+        <iframe title={course.videos.find(video => video.id === videoId)?.title || 'YouTube 影片'}
+          src={`https://www.youtube-nocookie.com/embed/${youtube}`}
+          referrerPolicy="strict-origin-when-cross-origin" allowFullScreen
+          style={{ width: '100%', aspectRatio: '16 / 9', border: 0 }} />
+        <a href={`https://www.youtube.com/watch?v=${youtube}`} target="_blank" rel="noreferrer">在 YouTube 開啟</a>
+      </>}
+      {url && !youtube && (
         <video
           ref={player}
           controls
@@ -67,75 +75,59 @@ export default function CourseVideos({ course, canUpload, onUploaded }) {
           onError={() => setPlayError('影片載入失敗，請重新載入影片。')}
         />
       )}
-      {canUpload && <UploadForm course={course} onUploaded={onUploaded} />}
+      {canAddVideo && <VideoLinkForm course={course} onVideoAdded={onVideoAdded} />}
     </section>
   );
 }
 
-function UploadForm({ course, onUploaded }) {
-  const [uploading, setUploading] = useState(false);
+function VideoLinkForm({ course, onVideoAdded }) {
+  const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
-  async function upload(event) {
+  async function save(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
     const title = fields.get('title').trim();
-    const file = fields.get('file');
+    const youtube = youtubeId(fields.get('url').trim());
 
     setStatus('');
     setError('');
-    if (!title || !file?.size || file.size > maxBytes ||
-        !/\.mp4$/i.test(file.name) || (file.type && file.type !== 'video/mp4')) {
-      setError('請輸入影片名稱並選擇 50 MB 以下的 MP4 檔案。');
+    if (!title || !youtube) {
+      setError('請輸入影片名稱及有效的 YouTube 影片網址。');
       return;
     }
 
-    setUploading(true);
+    setSaving(true);
     try {
       const id = crypto.randomUUID();
-      const path = `${course.teacherId}/${course.id}/${id}.mp4`;
-      const bucket = supabase.storage.from('course-videos');
-      const { error: uploadError } = await bucket.upload(path, file, {
-        contentType: 'video/mp4',
-        upsert: false
-      });
-      if (uploadError) throw new Error('影片上傳失敗，請確認檔案及課程權限。');
-
       const result = await supabase.from('videos').insert({
         id,
         title,
         course_id: course.id,
-        storage_path: path
+        video_url: `https://www.youtube.com/watch?v=${youtube}`
       });
-      if (result.error) {
-        // A database rejection is safe to roll back. A connection failure may hide a committed row.
-        if (/^(22|23|42)[0-9A-Z]{3}$/.test(result.error.code)) {
-          const { error: cleanupError } = await bucket.remove([path]);
-          if (!cleanupError) throw new Error('影片資料儲存失敗，請確認課程權限後重試。');
-        }
-        throw new Error('無法確認影片資料是否儲存。請先重新開啟課程確認影片清單。');
-      }
+      if (result.error) throw new Error('影片連結儲存失敗，請確認課程權限及網路連線。');
       form.reset();
-      onUploaded({ id, title });
-      setStatus('影片已上傳。');
+      onVideoAdded({ id, title });
+      setStatus('影片連結已新增。');
     } catch (error) {
       setError(error.message);
     } finally {
-      setUploading(false);
+      setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={upload}>
-      <h3>上傳課程影片</h3>
-      <fieldset className="video-upload" disabled={uploading}>
+    <form onSubmit={save}>
+      <h3>新增 YouTube 課程影片</h3>
+      <fieldset className="video-upload" disabled={saving}>
         <label htmlFor="video-title">影片名稱</label>
         <input id="video-title" name="title" required />
-        <label htmlFor="video-file">MP4 檔案（最大 50 MB）</label>
-        <input id="video-file" name="file" type="file" accept=".mp4,video/mp4" required />
-        <button type="submit">{uploading ? '上傳中…' : '上傳影片'}</button>
+        <label htmlFor="video-url">YouTube 影片網址</label>
+        <input id="video-url" name="url" type="url" placeholder="https://youtu.be/…" required />
+        <button type="submit">{saving ? '儲存中…' : '新增影片'}</button>
       </fieldset>
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}

@@ -1,3 +1,4 @@
+import { readAdminOverview } from '../../backend/src/adminOverview.js';
 import { answerFromTranscripts } from '../../backend/src/courseAnswer.js';
 import { supabase } from './supabase';
 import { getCurrentProfile } from './profile';
@@ -122,4 +123,10 @@ export async function askQuestion(courseId, question) {
     citations: result.citations
   });
   return { id, ...result, historySaved: !error };
+}
+
+export async function getAdminOverview() {
+  const profile = await getCurrentProfile();
+  if (profile?.role !== 'admin') throw new Error('您沒有權限查看系統管理資料。');
+  return readAdminOverview(supabase, profile.id);
 }

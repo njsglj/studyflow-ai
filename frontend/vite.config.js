@@ -9,7 +9,8 @@ export default defineConfig(({ mode }) => ({
     fs: {
       allow: [
         searchForWorkspaceRoot(process.cwd()),
-        fileURLToPath(new URL('../backend/src/courseAnswer.js', import.meta.url))
+        fileURLToPath(new URL('../backend/src/courseAnswer.js', import.meta.url)),
+        fileURLToPath(new URL('../backend/src/adminOverview.js', import.meta.url))
       ]
     }
   } : undefined

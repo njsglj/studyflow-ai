@@ -106,6 +106,7 @@ export function askQuestion(courseId, question) {
 
 // 管理員總覽
 export function getAdminOverview() {
+  if (staging) return staging.then(api => api.getAdminOverview());
   return apiRequest('/admin/overview');
 }
 

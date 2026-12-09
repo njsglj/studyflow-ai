@@ -1,3 +1,4 @@
+import { readAdminOverview } from './adminOverview.js';
 import { answerFromTranscripts } from './courseAnswer.js';
 
 import express from 'express';
@@ -224,17 +225,8 @@ app.get(
   requireAuth,
   requireRole('admin'),
   route(async (req, res) => {
-    const count = async (table, role) => {
-      let query = req.db.from(table).select('id', { count: 'exact', head: true });
-      if (role) query = query.eq('role', role);
-      const { count, error } = await query;
-      return error ? null : count;
-    };
-    const [users, courses, questions, student, teacher, admin] = await Promise.all([
-      count('profiles'), count('courses'), count('qa_history'),
-      count('profiles', 'student'), count('profiles', 'teacher'), count('profiles', 'admin')
-    ]);
-    res.json({ users, courses, questions, roles: { student, teacher, admin }, dataSource: 'supabase' });
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await readAdminOverview(req.db, req.user.id));
   })
 );
 

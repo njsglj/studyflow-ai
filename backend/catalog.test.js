@@ -4,6 +4,7 @@ import { after, test } from 'node:test';
 
 const teacher = 'a0000000-0000-4000-8000-000000000001';
 const student = 'b0000000-0000-4000-8000-000000000001';
+const admin = 'a0000000-0000-4000-8000-000000000099';
 const courseId = 'c0000000-0000-4000-8000-000000000001';
 const videoId = 'd0000000-0000-4000-8000-000000000001';
 const videoPath = `${teacher}/${courseId}/${videoId}.mp4`;
@@ -18,11 +19,20 @@ globalThis.fetch = async (input, options) => {
   const url = new URL(input);
   assert.equal(url.origin, process.env.SUPABASE_URL);
   const token = new Headers(options.headers).get('authorization');
-  const actor = token === 'Bearer teacher' ? teacher : student;
+  const actor = token === 'Bearer admin' ? admin : token === 'Bearer teacher' ? teacher : student;
   requests.push({ url, token });
   const reply = value => Response.json(value);
   const value = record => new Headers(options.headers).get('accept')?.includes('vnd.pgrst.object')
     ? record : [record];
+  if (options.method === 'HEAD') {
+    assert.equal(token, 'Bearer admin');
+    assert.equal(new Headers(options.headers).get('prefer'), 'count=exact');
+    if (url.pathname.endsWith('/qa_history')) {
+      assert.equal(url.searchParams.get('user_id'), 'eq.' + admin);
+    }
+    return new Response(null, { headers: { 'content-range': '0-0/1' } });
+  }
+
   switch (url.pathname) {
     case '/auth/v1/user':
       if (token === 'Bearer auth-unavailable') {
@@ -33,7 +43,7 @@ globalThis.fetch = async (input, options) => {
       }
       return reply({ id: actor });
     case '/rest/v1/profiles':
-      return reply(value({ id: actor, role: actor === teacher || token === 'Bearer other-teacher' ? 'teacher' : 'student' }));
+      return reply(value({ id: actor, role: actor === admin ? 'admin' : actor === teacher || token === 'Bearer other-teacher' ? 'teacher' : 'student' }));
     case '/rest/v1/courses':
       if (options.method === 'POST') {
         const body = JSON.parse(options.body);
@@ -194,4 +204,17 @@ test('distinguishes an unavailable Supabase Auth service from an invalid token',
 
   const invalid = await send('/courses', 'invalid-token');
   assert.equal(invalid.status, 401);
+});
+
+test('admin overview counts personal Q&A and denies student access', async () => {
+  const countBefore = requests.length;
+  assert.equal((await send('/admin/overview', 'student')).status, 403);
+  assert.ok(requests.slice(countBefore).every(({ url }) => !url.pathname.endsWith('/qa_history')));
+  const response = await send('/admin/overview', 'admin');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await response.json(), {
+    users: 1, courses: 1, questions: 1,
+    roles: { student: 1, teacher: 1, admin: 1 }, dataSource: 'supabase'
+  });
 });

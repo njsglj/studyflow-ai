@@ -35,7 +35,9 @@
 
 ## 測試環境驗收
 
-本機可用 `npm run dev -- --mode staging` 以及 `frontend/.env.staging.local` 搭配獨立 Supabase 專案。Staging 模式的課程讀取、教師建課、影片播放和學生問答使用登入者的 Supabase 連線。
+1. 在全新的獨立測試專案執行 `supabase/staging_bootstrap.sql`，再依檔名順序執行 `supabase/migrations` 的兩個 migration。已有資料表的專案沿用現有 schema。Bootstrap 包含 YouTube 測試所需資料表。私密 MP4 驗收另需準備既有的私密 Bucket 和政策。
+2. 在 `frontend/.env.staging.local` 設定測試專案的 `VITE_SUPABASE_URL` 與 `VITE_SUPABASE_PUBLISHABLE_KEY`。由 `frontend` 執行 `npm run dev -- --mode staging --host 127.0.0.1`。教師建課、課程和影片、問答與續播、管理員總覽都使用登入者的 Supabase 連線。
+3. 以測試帳號驗收教師建課與新增 YouTube、學生播放與個人問答、管理員總覽。正式版仍透過 `VITE_API_URL` 指向 Express API，此版的資料庫變更依正式發布流程安排。
 
 兩個 migration 套用至測試專案後，可在 SQL Editor 執行 `supabase/verify_student_rls.sql`。腳本需要一門有影片的已發布課程、兩個已選課學生與一個未選課學生。它使用學生身分檢查問答與播放進度的讀寫限制，結束時會回復整個交易。
 

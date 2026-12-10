@@ -8,6 +8,7 @@ export function answerFromTranscripts(pool, question) {
     ['交換器','交換機','switch'], ['mac位址','mac地址','mac address','實體位址','物理位址'],
     ['mac table','mac位址表','mac表','mac address table'],
     ['網卡','網路介面卡','nic'], ['轉送','轉發','forwarding'],
+    ['跳轉','跳转','跳到','跳至','seek'],
     ['order by','排序'], ['where','篩選條件','過濾條件'], ['select','選取資料','選擇資料'],
     ['建構子','構造函數','constructor'], ['物件導向','object oriented','oop'],
     ['封裝','encapsulation'], ['繼承','inheritance'], ['多型','polymorphism']

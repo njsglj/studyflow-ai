@@ -19,6 +19,7 @@ import { AuthProvider, useAuth } from './AuthContext';
 import Login from './Login';
 import CourseVideos from './CourseVideos';
 import CourseManagement from './CourseManagement';
+import RoleDashboard from './RoleDashboard';
 import { supabase } from './supabase';
 import { enrolledCourseIds } from './roster.js';
 import Register from './Register';
@@ -29,8 +30,7 @@ import {
   getCourses,
   getCourse,
   askQuestion,
-  getQuestionHistory,
-  getAdminOverview
+  getQuestionHistory
 } from './api';
 
 // 正式登入系統入口
@@ -234,7 +234,6 @@ function Workspace({ user, profile, role, logout }) {
   const [tab, setTab] = useState('home');
   const visibleCourses = role === 'student' && tab === 'home'
     ? courses.filter(c => c.status === 'published' && enrolled.has(c.id)) : courses;
-  const [overview, setOverview] = useState(null);
   const [apiError, setApiError] = useState('');
   const [courseLoading, setCourseLoading] = useState(true);
 
@@ -323,15 +322,7 @@ function Workspace({ user, profile, role, logout }) {
 
     if (role === 'student' && (nextTab === 'home' || nextTab === 'courses')) load();
 
-    if (nextTab === 'admin') {
-      setOverview(null);
 
-      try {
-        setOverview(await getAdminOverview());
-      } catch (error) {
-        setApiError(error.message);
-      }
-    }
   }
 
   return (
@@ -357,7 +348,7 @@ function Workspace({ user, profile, role, logout }) {
           onClick={() => navigate('home')}
         >
           <LayoutDashboard size={18} />
-          學習總覽
+          {role === 'teacher' ? '教學總覽' : role === 'admin' ? '系統總覽' : '學習總覽'}
         </button>
 
         <button
@@ -595,31 +586,13 @@ function Workspace({ user, profile, role, logout }) {
 
         ) : tab === 'admin' && role === 'admin' ? (
 
-          /* 管理員系統總覽 */
-          <section className="stats-grid">
-            <div className="stat">
-              <Users />
-              <small>使用者數量</small>
-              <strong>{overview?.users ?? '—'}</strong>
-            </div>
-
-            <div className="stat">
-              <BookOpen />
-              <small>課程數量</small>
-              <strong>{overview?.courses ?? '—'}</strong>
-            </div>
-
-            <div className="stat">
-              <BrainCircuit />
-              <small>我的問答紀錄</small>
-              <strong>{overview?.questions ?? '—'}</strong>
-            </div>
-          </section>
+          <RoleDashboard key={user.id + ':admin'} role={role} userId={user.id} onOpen={openCourse} />
 
         ) : (
 
           /* 學習首頁 */
           <>
+            {tab === 'home' && <RoleDashboard role={role} userId={user.id} onOpen={openCourse} onManage={() => navigate('manage')} />}
             {role === 'student' && <section className="panel student-enrollment-id">
               <h3>我的修課識別碼</h3>
               <p className="muted">請將此識別碼提供給授課教師以加入課程。這是帳號 ID，不是密碼。</p>

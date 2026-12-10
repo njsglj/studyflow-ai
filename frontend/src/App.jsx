@@ -22,6 +22,7 @@ import TranscriptEditor from './TranscriptEditor';
 import VideoKnowledge from './VideoKnowledge';
 import StudyMaterials from './StudyMaterials';
 import ShortClips from './ShortClips';
+import { NotificationCenter, SupportCenter, AdminControls, useUnreadNotices } from './AdminSupport';
 import CourseManagement from './CourseManagement';
 import RoleDashboard from './RoleDashboard';
 import { supabase } from './supabase';
@@ -227,6 +228,7 @@ function QuestionHistory({ courseId, latestAnswer, onSelect }) {
 
 // 正式學習平台
 function Workspace({ user, profile, role, logout }) {
+  const {count:unreadNotices,refresh:refreshNotices}=useUnreadNotices(user.id);
   const [courses, setCourses] = useState([]);
   const [enrolled, setEnrolled] = useState(new Set());
   const loadSequence = useRef(0);
@@ -373,6 +375,13 @@ function Workspace({ user, profile, role, logout }) {
           {role === 'admin' ? '短影片審核' : role === 'teacher' ? '短影片投稿' : '教學短影片'}
         </button>
 
+        <button className={tab==='notices'?'nav active':'nav'} onClick={()=>navigate('notices')}>
+          通知中心 {unreadNotices===null?'':unreadNotices>0?'（'+unreadNotices+'）':''}
+        </button>
+        <button className={tab==='support'?'nav active':'nav'} onClick={()=>navigate('support')}>
+          {role==='admin'?'問題回報管理':'問題回報'}
+        </button>
+
         {role === 'teacher' && (
           <button
             className={tab === 'manage' ? 'nav active' : 'nav'}
@@ -427,6 +436,10 @@ function Workspace({ user, profile, role, logout }) {
                 ? '課程管理'
                 : tab === 'shorts'
                 ? '教學短影片'
+                : tab === 'notices'
+                ? '通知中心'
+                : tab === 'support'
+                ? '問題回報'
                 : '您好，' + name}
             </h2>
           </div>
@@ -615,6 +628,10 @@ function Workspace({ user, profile, role, logout }) {
             </div>
           </section>
 
+        ) : tab === 'notices' ? (
+          <NotificationCenter unread={unreadNotices} onChanged={refreshNotices} />
+        ) : tab === 'support' ? (
+          <SupportCenter role={role} onChanged={refreshNotices} />
         ) : tab === 'shorts' ? (
 
           <ShortClips role={role} userId={user.id} courses={courses} onOpen={openCourse} />
@@ -634,7 +651,10 @@ function Workspace({ user, profile, role, logout }) {
 
         ) : tab === 'admin' && role === 'admin' ? (
 
-          <RoleDashboard key={user.id + ':admin'} role={role} userId={user.id} onOpen={openCourse} />
+          <>
+            <RoleDashboard key={user.id + ':admin'} role={role} userId={user.id} onOpen={openCourse} />
+            <AdminControls userId={user.id} onChanged={refreshNotices} />
+          </>
 
         ) : (
 

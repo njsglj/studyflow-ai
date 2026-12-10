@@ -110,4 +110,17 @@ grant execute on function public.studyflow_line_issue(text,text),public.studyflo
  to service_role;
 revoke all on function public.studyflow_line_bind(text),public.studyflow_line_status(),public.studyflow_line_unlink() from public,anon,authenticated;
 grant execute on function public.studyflow_line_bind(text),public.studyflow_line_status(),public.studyflow_line_unlink() to authenticated;
+-- A privileged role change revokes LINE access; re-promotion to student requires fresh consent.
+create function public.studyflow_line_role_changed()
+returns trigger language plpgsql security definer set search_path='' as $
+begin
+ if NEW.role is distinct from OLD.role and NEW.role is distinct from 'student' then
+  delete from public.studyflow_line_links l where l.user_id=NEW.id;
+ end if;
+ return null;
+end;
+$;
+create trigger studyflow_line_role_revoke after update of role on public.profiles
+ for each row execute function public.studyflow_line_role_changed();
+revoke all on function public.studyflow_line_role_changed() from public,anon,authenticated;
 commit;

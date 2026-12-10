@@ -18,6 +18,7 @@ import {
 import { AuthProvider, useAuth } from './AuthContext';
 import Login from './Login';
 import CourseVideos from './CourseVideos';
+import CourseManagement from './CourseManagement';
 import Register from './Register';
 import ForgotPassword from './ForgotPassword';
 import ResetPassword from './ResetPassword';
@@ -25,7 +26,6 @@ import ResetPassword from './ResetPassword';
 import {
   getCourses,
   getCourse,
-  createCourse,
   askQuestion,
   getQuestionHistory,
   getAdminOverview
@@ -228,11 +228,9 @@ function Workspace({ user, profile, role, logout }) {
   const playerRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('home');
-  const [newTitle, setNewTitle] = useState('');
   const [overview, setOverview] = useState(null);
   const [apiError, setApiError] = useState('');
   const [courseLoading, setCourseLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
 
   const name =
     profile.full_name ||
@@ -303,31 +301,6 @@ function Workspace({ user, profile, role, logout }) {
       });
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function addCourse() {
-    if (
-      !newTitle.trim() ||
-      role !== 'teacher' ||
-      creating
-    ) return;
-
-    setCreating(true);
-    setApiError('');
-
-    try {
-      await createCourse({
-        title: newTitle.trim(),
-        description: '由教師建立的課程'
-      });
-
-      setNewTitle('');
-      await load();
-    } catch (error) {
-      setApiError(error.message);
-    } finally {
-      setCreating(false);
     }
   }
 
@@ -599,32 +572,16 @@ function Workspace({ user, profile, role, logout }) {
 
         ) : tab === 'manage' && role === 'teacher' ? (
 
-          /* 教師課程管理 */
-          <section className="panel">
-            <h3>建立新課程</h3>
-
-            <div className="inline-form">
-              <input
-                value={newTitle}
-                onChange={e => setNewTitle(e.target.value)}
-                placeholder="輸入課程名稱"
-              />
-
-              <button
-                onClick={addCourse}
-                disabled={creating}
-              >
-                {creating ? '建立中...' : '新增課程'}
-              </button>
-            </div>
-
-            <h3>我的教學課程</h3>
-            {courses.filter(course => course.teacherId === user.id).map(course => (
-              <button key={course.id} className="secondary" onClick={() => openCourse(course.id)}>
-                {course.title}
-              </button>
-            ))}
-          </section>
+          <CourseManagement
+            courses={courses}
+            userId={user.id}
+            loading={courseLoading}
+            onRefresh={load}
+            onOpen={openCourse}
+            onSaved={saved => setCourses(current => current.some(c => c.id === saved.id)
+              ? current.map(c => c.id === saved.id ? saved : c)
+              : [saved, ...current])}
+          />
 
         ) : tab === 'admin' && role === 'admin' ? (
 

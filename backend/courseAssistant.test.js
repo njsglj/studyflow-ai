@@ -58,3 +58,15 @@ test('per-process hourly generation cap', async () => {
   assert.equal((await run('c1','question',fallback)).generationUnavailable,true);
   assert.equal(requests,30);
 });
+
+
+test('real staging fixture finds video seek citation despite Chinese segmentation', () => {
+  const sample = [{id:'seek-segment',videoId:'seek-video',title:'引用時間測試',text:'這是用於驗收引用跳轉的合成測試片段。點選引用可跳到影片的第 15 秒。',keywords:['引用','跳轉','測試'],startSec:15}];
+  for (const question of ['如何跳轉？','怎麼跳到影片？','如何跳至影片？','how to seek?','如何跳转？']) {
+    const result=answerFromTranscripts(sample,question);
+    assert.equal(result.status,'answered',question);
+    assert.equal(result.citations[0].videoId,'seek-video',question);
+    assert.equal(result.citations[0].startSec,15,question);
+  }
+  assert.equal(answerFromTranscripts(sample,'法國首都是哪裡？').status,'no_match');
+});

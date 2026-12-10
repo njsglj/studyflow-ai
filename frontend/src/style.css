@@ -69,3 +69,19 @@
 .study-explanation{background:#173e40;padding:10px;margin-top:10px;border-radius:8px}
 .study-explanation b{color:#83e3c7}
 @media(max-width:450px){.study-tabs button{flex:1}.study-materials select{min-width:0}}
+
+/* Short clips: portrait feed and role-specific moderation */
+.short-clips{display:grid;gap:16px;min-width:0}
+.short-clips>label,.short-card>label{display:grid;gap:6px;color:#a9c4c3}
+.short-clips select,.short-card textarea{width:100%;font:inherit;background:#0e252d;color:#e8f2ef;border:1px solid #31515a;border-radius:9px;padding:10px}
+.short-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;align-items:start}
+.short-card{min-width:0;display:grid;gap:10px;margin:0}
+.short-card h3,.short-card p{margin:0;overflow-wrap:anywhere}
+.short-card .tag{justify-self:start}
+.clip-player{aspect-ratio:9/16;max-height:480px;position:relative;background:#07171e;border:1px solid #31515a;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px}
+.clip-player video{width:100%;min-height:0;flex:1;object-fit:contain}
+.clip-player button{background:#205658;color:#e1f7ee;padding:10px 12px;border-radius:8px}
+.clip-player [role=alert]{padding:8px;color:#ffb3b3}
+.clip-script{white-space:pre-wrap;line-height:1.65}
+.short-card .manage-course-actions{margin-top:4px}
+@media(max-width:650px){.short-grid{grid-template-columns:1fr}.clip-player{max-height:440px}}

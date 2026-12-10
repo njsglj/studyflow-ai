@@ -89,3 +89,14 @@
 - 公告可選全體、學生、教師、管理員，每小時全站最多 5 次。公告向發布當下符合角色的帳號建立通知，不會自動補發給未來新帳號；大規模使用前需評估同步寫入效能。
 - 管理員可依姓名、UUID、角色查詢帳號，只允許學生與教師互換；不能異動本人或現有管理員，不能建立新管理員，仍擁有課程的教師不可降級。每筆異動留下稽核紀錄。前端角色更新需重新登入；實際權限依資料庫角色與後端驗證。無帳號封鎖、刪除、密碼重設或稽核紀錄查詢 UI。
 - frontend 執行 node --test adminSupport.test.js。部署前必須驗證真實 SQL 權限、SECURITY DEFINER 函式執行權、既有 profiles 欄位權限防止直接修改 role、角色切換與並行課程寫入、通知事件一致性、級聯刪除、案件與公告上限及完整前端建置。此分支尚未驗收或合併正式環境。
+
+
+## 3.1 LINE 智慧助教（開發分支）
+
+- 先在獨立 staging 套用 20261210000900_line_assistant.sql，依賴前述通知及課程 migrations。LINE 整合預設關閉，僅支援學生私人聊天室。
+- 建立自己的 LINE 官方帳號及 Messaging API channel。經教材授權、資料傳輸告知與測試環境審核後，在 **後端** 設定 STUDYFLOW_LINE_ENABLED=true、LINE_CHANNEL_SECRET、LINE_CHANNEL_ACCESS_TOKEN、LINE_BOT_USER_ID（官方帳號 bot user ID，不是 Basic ID）、SUPABASE_URL、SUPABASE_SERVICE_ROLE_KEY、STUDYFLOW_SITE_URL（HTTPS）、STUDYFLOW_LINE_COURSES（逗號分隔已授權課程 UUID）。Service role key 有廣泛資料庫權限，只能存放於受信任後端，不可提交 GitHub、放前端或傳入聊天紀錄；先使用專用 staging 專案，不應直接以正式服務金鑰測試。
+- LINE Developers Console 設定 webhook URL 為測試後端 /api/line/webhook，確認 Verify 成功，再啟用 Use webhook。簽章以未解析的 raw body 和 HMAC-SHA256 驗證，拒絕錯誤簽章及不同 bot destination。只處理五分鐘內的私人文字訊息與 unfollow，事件 ID 去重保留七天；處理失敗不會自動重送已領取事件，使用者需重新發出指令。尚非持久化工作佇列。
+- LINE 傳送「綁定」取得 32 位隨機十六進位碼，五分鐘內登入本人網站學生帳號確認綁定。碼只存 SHA-256 雜湊且使用一次即失效；請勿轉傳或輸入他人驗證碼。網站或 LINE 的「解除綁定」、封鎖官方帳號（收到 unfollow 時）均撤銷連結，角色離開學生也會撤銷。解除綁定不會刪除 LINE 已存在的對話。
+- 「課程」列出最多 20 門已發布、已修課且經白名單授權的課程；「問 1 問題」使用當前清單順序與同一文字檢索引擎，最多讀取 500 個課程片段，回覆原文與時間戳記及網站入口。不傳送 Storage signed URL，不寫入網站 QA 歷史，尚未串接 LINE 向量或生成式模式。課程順序變更前請重新查詢清單。「通知」回覆未讀數量，不傳送私人通知內文，沒有自動推播。
+- 使用 LINE 問答會將問題與回覆留在 LINE 對話，請確認教材權利與平台隱私條款。LINE 服務額度、費用與 Render 冷啟動/回覆時限需要實測，尚未建立官方帳號、Webhook 驗證或真實對話。
+- backend 執行 node --test lineAssistant.test.js；測試前不得使用正式 LINE token 或正式 Supabase service key。真實 SQL 驗收需覆蓋碼過期與一次性、競爭綁定、角色撤銷、未修課/未發布/未授權課程拒絕、私聊限制、去重、unfollow、解除綁定及錯誤簽章。

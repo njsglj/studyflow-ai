@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { supabase } from './supabase';
+import CourseRoster from './CourseRoster';
 import { createDraftCourse, updateOwnedCourse } from './courseManagement.js';
 
 function CourseForm({ course, onSaved, onOpen }) {
@@ -70,8 +71,11 @@ export default function CourseManagement({ courses, userId, onSaved, onOpen, onR
       </div>
       {loading && <p role="status">載入課程中…</p>}
       {!loading && !owned.length && <p>尚未建立課程。</p>}
-      {owned.map(course => <CourseForm key={JSON.stringify([course.id, course.title, course.description, course.status])}
-        course={course} onSaved={onSaved} onOpen={onOpen} />)}
+      {owned.map(course => <React.Fragment key={course.id}>
+        <CourseForm key={JSON.stringify([course.id, course.title, course.description, course.status])}
+          course={course} onSaved={onSaved} onOpen={onOpen} />
+        <CourseRoster course={course} />
+      </React.Fragment>)}
     </section>
   );
 }

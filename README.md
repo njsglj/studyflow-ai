@@ -35,11 +35,11 @@
 
 ## 測試環境驗收
 
-1. 在全新的獨立測試專案執行 `supabase/staging_bootstrap.sql`，再依檔名順序執行 `supabase/migrations` 的兩個 migration。已有資料表的專案沿用現有 schema。Bootstrap 包含 YouTube 測試所需資料表。私密 MP4 驗收另需準備既有的私密 Bucket 和政策。
+1. 在全新的獨立測試專案執行 `supabase/staging_bootstrap.sql`，再依檔名順序執行 `supabase/migrations` 內全部 migration（目前 11 個）。已有資料表的專案沿用現有 schema。Bootstrap 包含 YouTube 測試所需資料表。全新獨立 staging 另執行 `supabase/staging_storage.sql` 建立私密 Bucket 及政策；不要在正式環境執行。
 2. 在 `frontend/.env.staging.local` 設定測試專案的 `VITE_SUPABASE_URL` 與 `VITE_SUPABASE_PUBLISHABLE_KEY`。由 `frontend` 執行 `npm run dev -- --mode staging --host 127.0.0.1`。教師建課、課程和影片、問答與續播、管理員總覽都使用登入者的 Supabase 連線。
 3. 以測試帳號驗收教師建課與新增 YouTube、學生播放與個人問答、管理員總覽。正式版仍透過 `VITE_API_URL` 指向 Express API，此版的資料庫變更依正式發布流程安排。
 
-兩個 migration 套用至測試專案後，可在 SQL Editor 執行 `supabase/verify_student_rls.sql`。腳本需要一門有影片的已發布課程、兩個已選課學生與一個未選課學生。它使用學生身分檢查問答與播放進度的讀寫限制，結束時會回復整個交易。
+所有 migration 與 staging Storage 套用後，先執行 `supabase/verify_staging_structure.sql` 的唯讀結構檢查，再於 SQL Editor 執行 `supabase/verify_student_rls.sql`。腳本需要一門有影片的已發布課程、兩個已選課學生與一個未選課學生。它使用學生身分檢查問答與播放進度的讀寫限制，結束時會回復整個交易。
 
 以實際教師、已修課與未修課學生帳號驗證私密影片流程。教師新增連結後須確認影片資料列與 YouTube 播放器對應，已修課學生須能播放 YouTube 影片與既有私密 MP4。未修課、課程未發布、跨課程影片 ID 或使用登出帳號時，播放請求須遭拒。Storage 政策可另外在測試專案以實際使用者權杖驗證。
 
@@ -51,14 +51,14 @@
 - 選配生成式 AI 預設關閉。只有取得教材權利人授權、確認隱私告知及 API 預算後，才在 Render **後端**設定 STUDYFLOW_AI_ENABLED=true、OPENAI_API_KEY、STUDYFLOW_AI_MODEL、STUDYFLOW_AI_ALLOWED_COURSES（逗號分隔課程 UUID）。金鑰不可放入前端、GitHub 或聊天紀錄。
 - 生成模式會傳送學生問題與選出的教材原文片段給外部 API，設定 store=false 不代表供應商完全不留存資料。請先確認服務資料處理條款與課程授權；不需此功能時保持關閉。
 - 生成失敗或引用索引無效時退回文字檢索。每個後端程序限制每小時 30 次請求、最多兩個並行請求；重啟或擴充服務會重設／分散此限制，不能取代供應商端預算控制。
-- 測試：在 backend 目錄執行 node --test courseAssistant.test.js catalog.test.js。前者使用模擬模型回應，不需 API 金鑰或真實 API 請求。向量搜尋、教師影片自動轉錄及真實 API / 瀏覽器驗收仍待完成。
+- 測試：在 backend 目錄執行 node --test courseAssistant.test.js catalog.test.js。前者使用模擬模型回應，不需 API 金鑰或真實 API 請求。向量搜尋與教師影片自動轉錄已有後續章節中的選配程式，真實 API / 瀏覽器驗收仍待完成。
 
 ## 3.1 自動化學習功能（開發分支）
 
 - 智慧複習中心使用已授權課程的逐字稿，提供最多八個原文摘錄，以及最多五題四選一原文填空測驗。可切換單部影片；素材不足時不強行出題。分數僅保存在當前頁面，不是正式成績。
 - 選擇「延續上題」時，後端僅查詢登入使用者於同一課程已儲存的前一題，並將其最多 500 字帶入本次檢索／選配生成模式。新問題仍以原文儲存。尚非完整持久化多輪聊天。
 - 在 frontend 執行 node --test studyMaterials.test.js，在 backend 執行 node --test catalog.test.js。真實 Supabase、前端建置、瀏覽器與正式部署驗收仍需執行。
-- 向量嵌入與自動影音轉錄仍未實作，需先確認模型、費用、部署資源與教材資料處理授權。
+- 向量嵌入與影音轉錄已有選配串接程式，預設停用，真實使用前需確認模型、費用、部署資源與教材資料處理授權。
 
 
 ## 3.1 影片知識化與向量檢索（開發分支）
@@ -100,3 +100,10 @@
 - 「課程」列出最多 20 門已發布、已修課且經白名單授權的課程；「問 1 問題」使用當前清單順序與同一文字檢索引擎，最多讀取 500 個課程片段，回覆原文與時間戳記及網站入口。不傳送 Storage signed URL，不寫入網站 QA 歷史，尚未串接 LINE 向量或生成式模式。課程順序變更前請重新查詢清單。「通知」回覆未讀數量，不傳送私人通知內文，沒有自動推播。
 - 使用 LINE 問答會將問題與回覆留在 LINE 對話，請確認教材權利與平台隱私條款。LINE 服務額度、費用與 Render 冷啟動/回覆時限需要實測，尚未建立官方帳號、Webhook 驗證或真實對話。
 - backend 執行 node --test lineAssistant.test.js；測試前不得使用正式 LINE token 或正式 Supabase service key。真實 SQL 驗收需覆蓋碼過期與一次性、競爭綁定、角色撤銷、未修課/未發布/未授權課程拒絕、私聊限制、去重、unfollow、解除綁定及錯誤簽章。
+
+## 3.1 全站整合與發布驗收
+
+- GitHub Actions 的 StudyFlow integration checks 在開發分支 push 時執行前後端全部 Node 測試及正式/staging Vite build；外部服務關閉，使用假環境值，不接觸正式資料庫。套件 lockfile 尚未建立，建置通過不等於可重現依賴版本。
+- 僅在全新獨立 staging：先 bootstrap，再依時間戳執行 11 個 migration，然後 staging_storage.sql，最後 verify_staging_structure.sql。結構檢查 PASS 不等同實際 RLS 驗收；再使用 verify_student_rls.sql 與不同角色帳號實際驗收。不要將 bootstrap 或 staging_storage.sql 直接套用正式環境。
+- 私密 MP4 需測試合法教師上傳、跨教師路徑拒絕、已修課與未修課學生、未發布課程及 signed URL 到期。依前述各章驗收修課、知識片段、通知、案件、短片、LINE 綁定及角色異動。AI 和 LINE 保持關閉直到確認費用、授權及後端設定。
+- 在獨立 staging Vercel/Render 使用同一測試 Supabase；檢查手機與桌面、登入/註冊/重設密碼、播放與時間跳轉、問答及所有角色流程。只有完成實際權限、瀏覽器驗收、備份與回復計畫後才合併 main 與正式部署。

@@ -289,8 +289,10 @@ function Workspace({ user, profile, role, logout }) {
     }
   }
 
-  async function ask() {
+  async function ask(followUp = false) {
     if (!question.trim() || !selected || loading) return;
+    const previousId = followUp && answer?.courseId === selected.id && answer.historySaved !== false && answer.question ? answer.id : undefined;
+    if (followUp && !previousId) return;
 
     setLoading(true);
     setAnswer(null);
@@ -298,10 +300,10 @@ function Workspace({ user, profile, role, logout }) {
     try {
       const data = await askQuestion(
         selected.id,
-        question.trim()
+        question.trim(), previousId
       );
 
-      setAnswer({ ...data, courseId: selected.id });
+      setAnswer({ ...data, question: question.trim(), courseId: selected.id });
     } catch (error) {
       setAnswer({
         courseId: selected.id,
@@ -537,6 +539,7 @@ function Workspace({ user, profile, role, logout }) {
 
                 {answer?.courseId === selected.id && (
                   <div className="answer">
+                    {answer.question && <p><b>本次問題：</b>{answer.question}</p>}
                     <b>助教回答</b>
                     {answer.mode && <p className="muted">{answer.mode === 'generated' ? 'AI 整理 · 請核對課程來源' : '課程逐字稿檢索'}</p>}
                     {answer.generationUnavailable && <p role="status">目前生成服務無法使用，已改用課程原文回答。</p>}
@@ -577,12 +580,14 @@ function Workspace({ user, profile, role, logout }) {
                   />
 
                   <button
-                    onClick={ask}
-                    disabled={loading}
+                    onClick={() => ask(false)}
+                    disabled={loading || !question.trim()}
                   >
                     {loading ? '搜尋中...' : '送出問題'}
                     <Send size={16} />
                   </button>
+                  <button type="button" className="secondary" onClick={() => ask(true)} disabled={loading || !question.trim() || answer?.courseId !== selected.id || !answer?.id || !answer?.question || answer?.historySaved === false}>延續上題</button>
+                  <button type="button" className="secondary" disabled={loading} onClick={() => { setAnswer(null); setQuestion(''); }}>開始新對話</button>
                 </div>
               </div>}
             </div>

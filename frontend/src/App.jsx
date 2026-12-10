@@ -22,6 +22,7 @@ import TranscriptEditor from './TranscriptEditor';
 import VideoKnowledge from './VideoKnowledge';
 import StudyMaterials from './StudyMaterials';
 import ShortClips from './ShortClips';
+import LineBinding from './LineBinding';
 import { NotificationCenter, SupportCenter, AdminControls, useUnreadNotices } from './AdminSupport';
 import CourseManagement from './CourseManagement';
 import RoleDashboard from './RoleDashboard';
@@ -321,6 +322,7 @@ function Workspace({ user, profile, role, logout }) {
 
   async function navigate(nextTab) {
     if (nextTab === 'admin' && role !== 'admin') return;
+    if (nextTab === 'line' && role !== 'student') return;
     if (nextTab === 'manage' && role !== 'teacher') return;
 
     setTab(nextTab);
@@ -382,6 +384,8 @@ function Workspace({ user, profile, role, logout }) {
           {role==='admin'?'問題回報管理':'問題回報'}
         </button>
 
+        {role==='student'&&<button className={tab==='line'?'nav active':'nav'} onClick={()=>navigate('line')}>LINE 智慧助教</button>}
+
         {role === 'teacher' && (
           <button
             className={tab === 'manage' ? 'nav active' : 'nav'}
@@ -440,6 +444,8 @@ function Workspace({ user, profile, role, logout }) {
                 ? '通知中心'
                 : tab === 'support'
                 ? '問題回報'
+                : tab === 'line'
+                ? 'LINE 智慧助教'
                 : '您好，' + name}
             </h2>
           </div>
@@ -628,6 +634,8 @@ function Workspace({ user, profile, role, logout }) {
             </div>
           </section>
 
+        ) : tab === 'line' && role === 'student' ? (
+          <LineBinding key={user.id} userId={user.id} />
         ) : tab === 'notices' ? (
           <NotificationCenter unread={unreadNotices} onChanged={refreshNotices} />
         ) : tab === 'support' ? (

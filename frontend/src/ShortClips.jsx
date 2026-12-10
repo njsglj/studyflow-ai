@@ -22,6 +22,8 @@ function ClipPlayer({clip}){
       if(version!==seq.current)return;
       const parsed=new URL(result.url);
       if(parsed.protocol!=='https:'||parsed.username||parsed.password||youtubeId(result.url))throw Error('此短影片需要私密 MP4 來源。');
+      // Let the media engine enforce the playback window between timeupdate events.
+      parsed.hash=`t=${clip.start_seconds},${clip.end_seconds}`;
       setUrl(parsed.href);
     }catch(err){if(version===seq.current)setError(err.message||'無法載入影片。')}
     finally{if(version===seq.current)setBusy(false)}
@@ -33,7 +35,10 @@ function ClipPlayer({clip}){
   }
   function limit(e){
     const el=e.currentTarget;
-    if(el.currentTime>=clip.end_seconds){el.pause();el.currentTime=clip.end_seconds;}
+    if(el.currentTime>=clip.end_seconds){
+      el.pause();
+      if(el.currentTime>clip.end_seconds)el.currentTime=clip.end_seconds;
+    }
     else if(el.currentTime<clip.start_seconds)el.currentTime=clip.start_seconds;
   }
   return <div className="clip-player">

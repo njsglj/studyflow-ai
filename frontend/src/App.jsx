@@ -18,6 +18,7 @@ import {
 import { AuthProvider, useAuth } from './AuthContext';
 import Login from './Login';
 import CourseVideos from './CourseVideos';
+import TranscriptEditor from './TranscriptEditor';
 import CourseManagement from './CourseManagement';
 import RoleDashboard from './RoleDashboard';
 import { supabase } from './supabase';
@@ -456,6 +457,14 @@ function Workspace({ user, profile, role, logout }) {
                       : current
                   )}
                 />
+
+                {role === 'teacher' && selected.teacherId === user.id && <TranscriptEditor
+                  key={selected.id}
+                  course={selected}
+                  onAdded={segment => setSelected(current => current?.id === selected.id
+                    ? { ...current, transcripts: [...(current.transcripts || []), segment].sort((a,b)=>a.startSec-b.startSec) }
+                    : current)}
+                />}
 
                 <div className="panel">
                   <h3>課程影片重點</h3>

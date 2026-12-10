@@ -5,6 +5,7 @@ import YouTubePlayer from './YouTubePlayer';
 import { supabase } from './supabase';
 
 import { youtubeId } from './youtube.js';
+import { uploadPrivateVideo } from './privateVideo.js';
 
 export default function CourseVideos({ course, canAddVideo, onVideoAdded, playerRef, studentId }) {
   const [videoId, setVideoId] = useState('');
@@ -150,7 +151,10 @@ export default function CourseVideos({ course, canAddVideo, onVideoAdded, player
           onError={() => setPlayError('影片載入失敗，請重新載入影片。')}
         />
       )}
-      {canAddVideo && <VideoLinkForm course={course} onVideoAdded={onVideoAdded} />}
+      {canAddVideo && <>
+        <VideoLinkForm course={course} onVideoAdded={onVideoAdded} />
+        <PrivateVideoForm course={course} onVideoAdded={onVideoAdded} />
+      </>}
     </section>
   );
 }
@@ -203,6 +207,51 @@ function VideoLinkForm({ course, onVideoAdded }) {
         <label htmlFor="video-url">YouTube 影片網址</label>
         <input id="video-url" name="url" type="url" placeholder="https://youtu.be/…" required />
         <button type="submit">{saving ? '儲存中…' : '新增影片'}</button>
+      </fieldset>
+      {status && <p role="status">{status}</p>}
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
+
+function PrivateVideoForm({ course, onVideoAdded }) {
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const busy = useRef(false);
+
+  async function save(event) {
+    event.preventDefault();
+    if (busy.current) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    busy.current = true;
+    setSaving(true);
+    setStatus('');
+    setError('');
+    try {
+      const video = await uploadPrivateVideo(supabase, course, fields.get('title'), fields.get('file'));
+      form.reset();
+      onVideoAdded(video);
+      setStatus('私密影片已新增，可從課程影片清單播放。');
+    } catch (err) {
+      setError(err.message || '影片上傳失敗，請稍後再試。');
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save}>
+      <h3>上傳私密 MP4 課程影片</h3>
+      <p>限 MP4、50 MB 以內。只有有課程觀看權限的帳號才能取得播放連結。</p>
+      <fieldset className="video-upload" disabled={saving}>
+        <label htmlFor="private-video-title">影片名稱</label>
+        <input id="private-video-title" name="title" maxLength={200} required />
+        <label htmlFor="private-video-file">MP4 影片檔案</label>
+        <input id="private-video-file" name="file" type="file" accept=".mp4,video/mp4" required />
+        <button type="submit">{saving ? '影片上傳中…' : '上傳私密影片'}</button>
       </fieldset>
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}

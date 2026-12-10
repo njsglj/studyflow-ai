@@ -1,4 +1,5 @@
-export function createLineAssistant({db,hash,newCode,answerFromTranscripts,siteUrl}) {
+export function createLineAssistant({db,hash,newCode,answerFromTranscripts,siteUrl,allowedCourses=[]}) {
+  const approved=new Set(allowedCourses);
   const rpc=async(name,params)=>{const {data,error}=await db.rpc(name,params);if(error)throw Error('LINE database operation failed');return data};
   const help='StudyFlow AI 智慧助教\n綁定：取得一次性驗證碼\n課程：查看已修讀課程\n問 1 問題：詢問清單第 1 門課程\n通知：查看未讀通知數量\n解除綁定：移除帳號連結\n網站：'+siteUrl;
   const limit=text=>{let out='';for(const c of String(text)){if(out.length+c.length>4400)return out+'…';out+=c}return out};
@@ -21,9 +22,10 @@ export function createLineAssistant({db,hash,newCode,answerFromTranscripts,siteU
       return Number.isSafeInteger(n)&&n>=0?'你有 '+n+' 則未讀站內通知。\n登入網站查看：'+siteUrl:'目前無法取得通知數量。';
     }
     if(text==='課程'||/^問\s/.test(text)){
-      const courses=await rpc('studyflow_line_courses',{p_line_id:id});
+      const available=await rpc('studyflow_line_courses',{p_line_id:id});
+      const courses=Array.isArray(available)?available.filter(c=>approved.has(c.id)):available;
       if(!Array.isArray(courses)||courses.length>20)throw Error('invalid courses');
-      const list=()=>limit(courses.length?'已發布修課清單（最多 20 門）：\n'+courses.map((c,i)=>(i+1)+'. '+String(c.title).slice(0,120)).join('\n')+'\n輸入：問 1 你的問題\n課程順序可能更新，提問前請確認。':'目前沒有已發布的修課課程。');
+      const list=()=>limit(courses.length?'已開放 LINE 問答的修課清單（最多 20 門）：\n'+courses.map((c,i)=>(i+1)+'. '+String(c.title).slice(0,120)).join('\n')+'\n輸入：問 1 你的問題\n課程順序可能更新，提問前請確認。':'目前沒有開放 LINE 問答的已發布修課課程。');
       if(text==='課程')return list();
       const match=/^問\s+(\d{1,2})\s+([\s\S]+)$/.exec(text);
       if(!match||!match[2].trim()||match[2].trim().length>1000||!courses[Number(match[1])-1])return list();

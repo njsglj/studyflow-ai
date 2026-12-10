@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 import {
   canWatch, checked, courseResponse, createCourse, findCourse,
-  listCourses, listTranscripts, listVideos, playbackUrl
+  listCourses, listTranscripts, listVideos, playbackUrl, validId
 } from './catalog.js';
 
 import { requireAuth } from './auth.js';
@@ -168,7 +168,7 @@ app.post(
   requireAuth,
   allRoles,
   route(async (req, res) => {
-    const { courseId, question } = req.body || {};
+    const { courseId, question, previousQuestionId } = req.body || {};
 
     const userId = req.user.id;
 
@@ -195,13 +195,21 @@ app.post(
       });
     }
 
+    let contextQuestion = question.trim();
+    if (previousQuestionId !== undefined && previousQuestionId !== null) {
+      if (!validId(previousQuestionId)) return res.status(400).json({ message: '無效的前一題識別碼' });
+      const previous = await checked(req.db.from('qa_history').select('question')
+        .eq('id', previousQuestionId).eq('course_id', course.id).eq('user_id', userId).maybeSingle());
+      if (!previous || typeof previous.question !== 'string') return res.status(404).json({ message: '找不到此課程的前一題' });
+      contextQuestion = '前一題：' + previous.question.slice(0, 500) + '\n本次追問：' + question.trim();
+    }
     const record = {
       id: randomUUID(),
       courseId,
       userId,
       question: question.trim(),
-      ...await generateCourseAnswer(course.id, question.trim(),
-        answerFromTranscripts(await listTranscripts(req, course.id), question.trim())),
+      ...await generateCourseAnswer(course.id, contextQuestion,
+        answerFromTranscripts(await listTranscripts(req, course.id), contextQuestion)),
       createdAt: new Date().toISOString()
     };
 

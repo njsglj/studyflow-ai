@@ -18,7 +18,8 @@ export function createLineWebhook({env=process.env,fetcher=globalThis.fetch,now=
  try{const u=new URL(site);if(u.protocol!=='https:'||u.username||u.password)throw Error();siteUrl=u.href}catch{return null}
  if(!secret||!token||!/^U[0-9a-fA-F]{32}$/.test(destination||'')||(!providedDb&&(!dbUrl||!dbKey)))return null;
  const db=providedDb||createClient(dbUrl,dbKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
- const handle=createLineAssistant({db,siteUrl,answerFromTranscripts,
+ const allowedCourses=String(env.STUDYFLOW_LINE_COURSES||'').split(',').map(s=>s.trim()).filter(Boolean);
+ const handle=createLineAssistant({db,siteUrl,answerFromTranscripts,allowedCourses,
    hash:code=>createHash('sha256').update(code).digest('hex'),
    newCode:()=>randomBytes(16).toString('hex')});
  return async function webhook(req,res){

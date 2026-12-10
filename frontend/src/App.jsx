@@ -488,7 +488,7 @@ function Workspace({ user, profile, role, logout }) {
 
                   <div>
                     <b>AI 課程助教</b>
-                    <small>課程逐字稿檢索</small>
+                    <small>中英文課程檢索 · 來源引用</small>
                   </div>
 
                   <span className="live">● READY</span>
@@ -524,7 +524,9 @@ function Workspace({ user, profile, role, logout }) {
                 {answer?.courseId === selected.id && (
                   <div className="answer">
                     <b>助教回答</b>
-                    <p>{answer.answer}</p>
+                    {answer.mode && <p className="muted">{answer.mode === 'generated' ? 'AI 整理 · 請核對課程來源' : '課程逐字稿檢索'}</p>}
+                    {answer.generationUnavailable && <p role="status">目前生成服務無法使用，已改用課程原文回答。</p>}
+                    <p style={{ whiteSpace: 'pre-wrap' }}>{answer.answer}</p>
                     {answer.historySaved === false && <p role="status">本次回答未儲存至問答紀錄。</p>}
 
                     {answer.citations?.map(c => (
@@ -556,6 +558,7 @@ function Workspace({ user, profile, role, logout }) {
                     value={question}
                     onChange={e => setQuestion(e.target.value)}
                     placeholder="輸入你想詢問的課程問題..."
+                    maxLength={1000}
                     rows="3"
                   />
 

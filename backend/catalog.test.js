@@ -7,6 +7,7 @@ const student = 'b0000000-0000-4000-8000-000000000001';
 const admin = 'a0000000-0000-4000-8000-000000000099';
 const courseId = 'c0000000-0000-4000-8000-000000000001';
 const videoId = 'd0000000-0000-4000-8000-000000000001';
+const previousId = 'e0000000-0000-4000-8000-000000000001';
 const videoPath = `${teacher}/${courseId}/${videoId}.mp4`;
 const course = { id: courseId, teacher_id: teacher, title: 'SQL', is_published: true };
 const video = { id: videoId, title: 'SELECT', storage_path: videoPath };
@@ -77,6 +78,10 @@ globalThis.fetch = async (input, options) => {
       }
       assert.equal(url.searchParams.get('user_id'), 'eq.' + actor);
       assert.equal(url.searchParams.get('course_id'), 'eq.' + courseId);
+      if (url.searchParams.has('id')) {
+        assert.equal(url.searchParams.get('select'), 'question');
+        return reply(url.searchParams.get('id') === 'eq.' + previousId && token === 'Bearer student' ? [{ question: 'SELECT 是什麼？' }] : []);
+      }
       assert.equal(url.searchParams.get('limit'), '20');
       return reply([{ id: 'saved-record' }]);
     }
@@ -217,4 +222,18 @@ test('admin overview counts personal Q&A and denies student access', async () =>
     users: 1, courses: 1, questions: 1,
     roles: { student: 1, teacher: 1, admin: 1 }, dataSource: 'supabase'
   });
+});
+
+test('explicit follow-up uses only same course and current user history', async () => {
+  const response = await send('/qa','student',{method:'POST',body:JSON.stringify({courseId,question:'可以再解釋嗎？',previousQuestionId:previousId})});
+  assert.equal(response.status,200);
+  const data = await response.json();
+  assert.equal(data.question,'可以再解釋嗎？');
+  assert.equal(data.citations[0].videoId,videoId);
+});
+test('follow-up with unknown history or malformed ID is refused', async () => {
+  for (const [id,status] of [[videoId,404],['not-a-uuid',400]]) {
+    const response=await send('/qa','student',{method:'POST',body:JSON.stringify({courseId,question:'再說明',previousQuestionId:id})});
+    assert.equal(response.status,status);
+  }
 });

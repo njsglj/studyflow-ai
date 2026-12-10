@@ -69,3 +69,13 @@
 - 私密 MP4 轉錄預設關閉。只在取得權利人及聲音涉及者的適當同意、確認資料處理條款和費用後，於後端設定 STUDYFLOW_STT_ENABLED=true、STUDYFLOW_STT_COURSES（課程 UUID 白名單）、OPENAI_API_KEY。僅授課教師可在明確確認後提交自己課程 Storage 的 MP4，不接受任意外部 URL；服務下載後檢查檔案大小，限制傳送至外部服務的檔案為 20 MB。使用 whisper-1 的片段時間碼，轉錄結果需人工核對後才匯入。不支援 YouTube 自動下載、長片自動切檔或背景工作。每程序最多每小時一個外部轉錄請求，逾時或失敗仍可能計費。
 - 純前端 staging 模式維持文字檢索與字幕匯入；向量和語音 API 需要測試後端並以同一測試 Supabase 專案登入驗證。
 - 測試命令：backend 執行 node --test videoKnowledge.test.js，frontend 執行 node --test subtitleImport.test.js。正式部署前須執行完整 Vite build、SQL 權限測試、真實教材語意評估及外部服務驗收；此分支不代表已完成部署。
+
+
+## 3.1 教學短影片系統（開發分支）
+
+- 教師先在課程管理上傳自己有權使用的私密 MP4，於短影片投稿選擇來源課程、影片、起訖時間（最多 60 秒）、分類及腳本。教材腳本採來源文字摘錄，並非大型模型生成。
+- 本功能以播放區間引用完整來源 MP4，不另建影音檔、不剪裁轉檔、不使用額外 Storage 容量。直式播放器保留原比例；播放區間限制僅為介面控制，不是資料安全邊界。完整影片仍由原課程播放權限控管。
+- 管理員審核 pending 草稿，可通過、退回及撤回發布，退回需填意見。教師可修改 draft/rejected 內容再送審；原審核歷史保存於 studyflow_short_clip_reviews。
+- 學生只能看到已審核通過、課程已發布且自己已修課的短片。教師僅可管理目前自己授課的課程；管理員可審核全部。撤回短片不等於撤銷原課程觀看權限；已簽發來源播放網址在有效期間仍可能可用。
+- 先在獨立 staging 套用 20261210000600_short_clips.sql（依賴既有 course roster migration）。新表不修改既有 short_videos / short_video_reviews 資料。清單每頁 50 筆，分類為本頁篩選。
+- 測試：在 frontend 目錄執行 node --test shortClips.test.js。SQL 真實權限測試須驗證：未登入拒絕、學生不得投稿或審核、未修課/未發布/未審核不可見、跨教師不可修改、僅管理員可審核、退回理由與審核歷史保留、播放區間與來源影片一致。正式部署前須完成 Vite build、實際資料庫及瀏覽器驗收。

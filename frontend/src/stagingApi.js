@@ -105,14 +105,22 @@ async function getTranscripts(courseId) {
   }));
 }
 
-export async function askQuestion(courseId, question) {
+export async function askQuestion(courseId, question, previousQuestionId) {
   const trimmed = question.trim();
   if (!trimmed || trimmed.length > 1000) throw new Error('請輸入 1–1000 字的問題。');
   const { profile, canPlay } = await courseAccess(courseId);
   if (!canPlay) throw new Error('您沒有權限使用此課程問答。');
 
+  let contextQuestion = trimmed;
+  if (previousQuestionId !== undefined && previousQuestionId !== null) {
+    if (typeof previousQuestionId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(previousQuestionId)) throw Error('無效的前一題識別碼');
+    const previous = await read(supabase.from('qa_history').select('question')
+      .eq('id', previousQuestionId).eq('course_id', courseId).eq('user_id', profile.id).maybeSingle());
+    if (!previous || typeof previous.question !== 'string') throw Error('找不到此課程的前一題');
+    contextQuestion = '前一題：' + previous.question.slice(0,500) + '\n本次追問：' + trimmed;
+  }
   const transcript = await getTranscripts(courseId);
-  const result = answerFromTranscripts(transcript, trimmed);
+  const result = answerFromTranscripts(transcript, contextQuestion);
   const id = crypto.randomUUID();
   const { error } = await supabase.from('qa_history').insert({
     id,
@@ -122,7 +130,7 @@ export async function askQuestion(courseId, question) {
     answer: result.answer,
     citations: result.citations
   });
-  return { id, ...result, historySaved: !error };
+  return { id, question: trimmed, ...result, historySaved: !error };
 }
 
 export async function getAdminOverview() {

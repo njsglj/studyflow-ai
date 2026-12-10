@@ -107,7 +107,7 @@ async function getTranscripts(courseId) {
 
 export async function askQuestion(courseId, question) {
   const trimmed = question.trim();
-  if (!trimmed) throw new Error('請輸入問題。');
+  if (!trimmed || trimmed.length > 1000) throw new Error('請輸入 1–1000 字的問題。');
   const { profile, canPlay } = await courseAccess(courseId);
   if (!canPlay) throw new Error('您沒有權限使用此課程問答。');
 

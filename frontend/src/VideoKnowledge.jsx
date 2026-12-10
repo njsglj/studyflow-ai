@@ -21,7 +21,9 @@ export default function VideoKnowledge({ course, onImported }) {
     finally{pending.current=false;setBusy(false)}
   }
   function readFile(event){
-    const file=event.target.files?.[0];
+    const input=event.currentTarget;
+    const file=input.files?.[0];
+    input.value='';
     setPreview(null);
     if(!file)return;
     perform(async()=>{

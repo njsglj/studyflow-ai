@@ -7,6 +7,7 @@ export default function VideoKnowledge({ course, onImported }) {
   const [videoId,setVideoId]=useState('');
   const [preview,setPreview]=useState(null);
   const [busy,setBusy]=useState(false);
+  const [consent,setConsent]=useState(false);
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
   const pending=useRef(false);
@@ -41,6 +42,21 @@ export default function VideoKnowledge({ course, onImported }) {
       setMessage('已新增 '+imported.length+' 個片段，略過 '+data.skipped+' 個重複片段。');
     });
   }
+  function transcribe(){
+    if(!videoId||!consent||!course.videos.some(v=>v.id===videoId))return;
+    if(!window.confirm('此操作會將選定的私密 MP4 傳送至外部語音辨識服務，且可能產生費用。確認具有授權並同意傳輸？'))return;
+    setPreview(null);
+    perform(async()=>{
+      const result=await apiRequest('/courses/'+encodeURIComponent(course.id)+'/videos/'+encodeURIComponent(videoId)+'/transcribe',{
+        method:'POST',body:JSON.stringify({confirmed:true})
+      });
+      const messages={disabled:'自動語音轉錄尚未啟用。',private_mp4_required:'只支援本課程私密 Storage 的 MP4 影片。',too_large:'影片超過 20 MB，請先分割影片或手動匯入字幕。',rate_limited:'目前轉錄額度已使用，請稍後再試。',consent_required:'請先確認外部服務傳輸。'};
+      if(messages[result?.status]){setMessage(messages[result.status]);return}
+      if(result?.status!=='preview'||!Array.isArray(result.segments)||!result.segments.length)throw Error('無法取得有效轉錄結果。');
+      setPreview({name:'AI 語音轉錄（待人工核對）',segments:result.segments});
+      setMessage('轉錄完成，請核對字幕與時間碼；確認匯入後才會寫入資料庫。');
+    });
+  }
   function index(){
     perform(async()=>{
       const result=await apiRequest('/courses/'+encodeURIComponent(course.id)+'/knowledge-index',{method:'POST'});
@@ -54,15 +70,17 @@ export default function VideoKnowledge({ course, onImported }) {
   }
   return <section className="manage-course-form video-knowledge">
     <h3>影片知識化與向量索引</h3>
-    <p className="muted">匯入已取得授權的字幕，依原時間碼與長度切割。此功能不是自動語音辨識。</p>
+    <p className="muted">匯入已取得授權的字幕，依原時間碼與長度切割。也可選用預設關閉的外部語音轉錄服務。</p>
     <fieldset disabled={busy||!course.videos.length}>
-      <label>指定影片<select value={videoId} onChange={e=>{setVideoId(e.target.value);setPreview(null);setMessage('');setError('')}}>
+      <label>指定影片<select value={videoId} onChange={e=>{setVideoId(e.target.value);setPreview(null);setConsent(false);setMessage('');setError('')}}>
         <option value="">請選擇影片</option>{course.videos.map(v=><option key={v.id} value={v.id}>{v.title}</option>)}
       </select></label>
       <label>匯入字幕檔<input key={videoId} type="file" accept=".srt,.vtt" disabled={!videoId} onChange={readFile}/></label>
+      <label><span><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> 我確認有權使用此影片及其聲音，並同意傳送至外部語音辨識服務。</span></label>
+      <div className="manage-course-actions"><button type="button" disabled={busy||staging||!videoId||!consent} onClick={transcribe}>AI 自動轉錄私密 MP4（20 MB 以內）</button></div>
       {preview&&<div>
-        <p>已解析 {preview.name}：{preview.segments.length} 個片段（預覽前 3 個）。</p>
-        {preview.segments.slice(0,3).map(s=><article key={s.title} className="study-source">
+        <p>已解析 {preview.name}：{preview.segments.length} 個片段（可核對全部片段）。</p>
+        {preview.segments.map(s=><article key={s.title} className="study-source">
           <b>{time(s.start_seconds)} – {time(s.end_seconds)}</b><p>{s.content}</p>
         </article>)}
         <div className="manage-course-actions"><button type="button" onClick={save}>確認匯入全部片段</button></div>

@@ -19,6 +19,8 @@ import { AuthProvider, useAuth } from './AuthContext';
 import Login from './Login';
 import CourseVideos from './CourseVideos';
 import CourseManagement from './CourseManagement';
+import { supabase } from './supabase';
+import { enrolledCourseIds } from './roster.js';
 import Register from './Register';
 import ForgotPassword from './ForgotPassword';
 import ResetPassword from './ResetPassword';
@@ -222,12 +224,16 @@ function QuestionHistory({ courseId, latestAnswer, onSelect }) {
 // 正式學習平台
 function Workspace({ user, profile, role, logout }) {
   const [courses, setCourses] = useState([]);
+  const [enrolled, setEnrolled] = useState(new Set());
+  const loadSequence = useRef(0);
   const [selected, setSelected] = useState(null);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState(null);
   const playerRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('home');
+  const visibleCourses = role === 'student' && tab === 'home'
+    ? courses.filter(c => c.status === 'published' && enrolled.has(c.id)) : courses;
   const [overview, setOverview] = useState(null);
   const [apiError, setApiError] = useState('');
   const [courseLoading, setCourseLoading] = useState(true);
@@ -245,27 +251,29 @@ function Workspace({ user, profile, role, logout }) {
   }[role];
 
   async function load() {
+    const sequence = ++loadSequence.current;
     setCourseLoading(true);
     setApiError('');
-
     try {
       const data = await getCourses();
-
-      if (!Array.isArray(data)) {
-        throw new Error('課程資料格式錯誤');
-      }
-
+      if (!Array.isArray(data)) throw new Error('課程資料格式錯誤');
+      const ids = role === 'student' ? await enrolledCourseIds(supabase, user.id) : new Set();
+      if (sequence !== loadSequence.current) return;
       setCourses(data);
+      setEnrolled(ids);
     } catch (error) {
+      if (sequence !== loadSequence.current) return;
+      setEnrolled(new Set());
       setApiError(error.message);
     } finally {
-      setCourseLoading(false);
+      if (sequence === loadSequence.current) setCourseLoading(false);
     }
   }
 
   useEffect(() => {
     load();
-  }, [user.id]);
+    return () => { loadSequence.current++; };
+  }, [user.id, role]);
 
   async function openCourse(id) {
     setApiError('');
@@ -312,6 +320,8 @@ function Workspace({ user, profile, role, logout }) {
     setSelected(null);
     setAnswer(null);
     setApiError('');
+
+    if (role === 'student' && (nextTab === 'home' || nextTab === 'courses')) load();
 
     if (nextTab === 'admin') {
       setOverview(null);
@@ -610,6 +620,11 @@ function Workspace({ user, profile, role, logout }) {
 
           /* 學習首頁 */
           <>
+            {role === 'student' && <section className="panel student-enrollment-id">
+              <h3>我的修課識別碼</h3>
+              <p className="muted">請將此識別碼提供給授課教師以加入課程。這是帳號 ID，不是密碼。</p>
+              <input aria-label="我的修課識別碼" readOnly value={user.id} onFocus={e => e.target.select()} />
+            </section>}
             <section className="hero">
               <div>
                 <span className="pill">
@@ -648,7 +663,7 @@ function Workspace({ user, profile, role, logout }) {
                 <span className="eyebrow">
                   CONTINUE LEARNING
                 </span>
-                <h3>我的課程</h3>
+                <h3>{tab === 'courses' ? '探索課程' : '我的課程'}</h3>
               </div>
 
               <button
@@ -661,12 +676,12 @@ function Workspace({ user, profile, role, logout }) {
 
             {courseLoading && <p>正在載入課程...</p>}
 
-            {!courseLoading && !courses.length && (
+            {!courseLoading && !visibleCourses.length && (
               <p>目前沒有可顯示的課程。</p>
             )}
 
             <section className="course-cards">
-              {courses.map((c, i) => (
+              {visibleCourses.map((c, i) => (
                 <article
                   className="course-card"
                   key={c.id}
@@ -678,7 +693,7 @@ function Workspace({ user, profile, role, logout }) {
                   </div>
 
                   <div className="course-info">
-                    <span className="tag">課程學習</span>
+                    <span className="tag">{role === 'student' ? (enrolled.has(c.id) ? '已修課' : '尚未修課') : '課程學習'}</span>
 
                     <h3>{c.title}</h3>
                     <p>{c.description}</p>

@@ -3,6 +3,7 @@ import { answerFromTranscripts } from './courseAnswer.js';
 import { createCourseAssistant } from './courseAssistant.js';
 import { createSemanticSearch } from './semanticSearch.js';
 import { createSpeechTranscriber } from './speechTranscription.js';
+import { createLineWebhook } from './lineWebhook.js';
 
 import express from 'express';
 import cors from 'cors';
@@ -39,6 +40,13 @@ const allowedOrigins = (
 app.use(cors({
   origin: allowedOrigins
 }));
+
+// LINE signature verification needs the exact unparsed request bytes.
+const lineWebhook = createLineWebhook();
+app.post('/api/line/webhook', express.raw({type:'application/json',limit:'256kb'}), (req,res,next) => {
+  if(!lineWebhook)return res.sendStatus(503);
+  Promise.resolve(lineWebhook(req,res)).catch(next);
+});
 
 app.use(express.json({
   limit: '1mb'

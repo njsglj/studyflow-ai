@@ -21,6 +21,7 @@ import CourseVideos from './CourseVideos';
 import TranscriptEditor from './TranscriptEditor';
 import VideoKnowledge from './VideoKnowledge';
 import StudyMaterials from './StudyMaterials';
+import ShortClips from './ShortClips';
 import CourseManagement from './CourseManagement';
 import RoleDashboard from './RoleDashboard';
 import { supabase } from './supabase';
@@ -364,6 +365,14 @@ function Workspace({ user, profile, role, logout }) {
           課程探索
         </button>
 
+        <button
+          className={tab === 'shorts' ? 'nav active' : 'nav'}
+          onClick={() => navigate('shorts')}
+        >
+          <PlayCircle size={18} />
+          {role === 'admin' ? '短影片審核' : role === 'teacher' ? '短影片投稿' : '教學短影片'}
+        </button>
+
         {role === 'teacher' && (
           <button
             className={tab === 'manage' ? 'nav active' : 'nav'}
@@ -416,6 +425,8 @@ function Workspace({ user, profile, role, logout }) {
                 ? '系統管理'
                 : tab === 'manage'
                 ? '課程管理'
+                : tab === 'shorts'
+                ? '教學短影片'
                 : '您好，' + name}
             </h2>
           </div>
@@ -603,6 +614,10 @@ function Workspace({ user, profile, role, logout }) {
               </div>}
             </div>
           </section>
+
+        ) : tab === 'shorts' ? (
+
+          <ShortClips role={role} userId={user.id} courses={courses} onOpen={openCourse} />
 
         ) : tab === 'manage' && role === 'teacher' ? (
 

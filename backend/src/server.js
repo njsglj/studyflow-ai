@@ -2,6 +2,7 @@ import { readAdminOverview } from './adminOverview.js';
 import { answerFromTranscripts } from './courseAnswer.js';
 import { createCourseAssistant } from './courseAssistant.js';
 import { createSemanticSearch } from './semanticSearch.js';
+import { createSpeechTranscriber } from './speechTranscription.js';
 
 import express from 'express';
 import cors from 'cors';
@@ -19,6 +20,7 @@ import { requireRole } from './roles.js';
 export const app = express();
 const generateCourseAnswer = createCourseAssistant({ env: process.env });
 const semantic = createSemanticSearch({env:process.env});
+const transcribeVideo = createSpeechTranscriber({env:process.env});
 
 const route = handler => (req, res, next) =>
   Promise.resolve(handler(req, res)).catch(next);
@@ -163,6 +165,21 @@ app.get('/api/courses/:id/qa-history', requireAuth, allRoles, route(async (req, 
     .eq('user_id', req.user.id).eq('course_id', course.id)
     .order('created_at', { ascending: false }).order('id').limit(20));
   res.json(rows);
+}));
+
+app.post('/api/courses/:id/videos/:videoId/transcribe', requireAuth, requireRole('teacher'), route(async (req,res) => {
+  res.set('Cache-Control','private, no-store');
+  const course = await findCourse(req,req.params.id);
+  if (!course || course.teacher_id !== req.user.id) return res.status(403).json({message:'僅授課教師可轉錄影片'});
+  if (!validId(req.params.videoId)) return res.status(400).json({message:'無效的影片識別碼'});
+  if (req.body?.confirmed !== true) return res.status(400).json({message:'請先確認教材權利及外部語音服務資料傳輸'});
+  const video = await checked(req.db.from('videos').select('id,course_id,storage_path').eq('id',req.params.videoId).eq('course_id',course.id).maybeSingle());
+  if (!video) return res.status(404).json({message:'找不到此課程的影片'});
+  try {
+    res.json(await transcribeVideo(req.db,course,video,true));
+  } catch {
+    res.status(503).json({message:'語音轉錄未完成，請確認影片、服務設定或稍後重新整理'});
+  }
 }));
 
 app.post('/api/courses/:id/knowledge-index', requireAuth, requireRole('teacher'), route(async (req,res) => {

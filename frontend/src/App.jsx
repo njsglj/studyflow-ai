@@ -19,6 +19,7 @@ import { AuthProvider, useAuth } from './AuthContext';
 import Login from './Login';
 import CourseVideos from './CourseVideos';
 import TranscriptEditor from './TranscriptEditor';
+import StudyMaterials from './StudyMaterials';
 import CourseManagement from './CourseManagement';
 import RoleDashboard from './RoleDashboard';
 import { supabase } from './supabase';
@@ -465,6 +466,10 @@ function Workspace({ user, profile, role, logout }) {
                     ? { ...current, transcripts: [...(current.transcripts || []), segment].sort((a,b)=>a.startSec-b.startSec) }
                     : current)}
                 />}
+
+                {selected.canPlay && <StudyMaterials key={selected.id}
+                  course={selected}
+                  onPlay={(id, seconds) => playerRef.current?.playAt(id, seconds)} />}
 
                 <div className="panel">
                   <h3>課程影片重點</h3>

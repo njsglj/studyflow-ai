@@ -28,3 +28,10 @@
 .manage-course-form [role=alert]{color:#ffb3b3}
 .manage-course-form [role=status]{color:#80d8c0}
 @media(max-width:650px){.manage-course-actions button{width:100%}.sidebar .nav:not(.active){display:flex}.nav:focus-visible{outline:2px solid #72d6bf}}
+
+/* Course roster and student enrollment identity */
+.roster-list{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
+.roster-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:#0e252d;border-radius:9px}
+.roster-list li>div{min-width:0}.roster-list small{display:block;overflow-wrap:anywhere;color:#91b3b8;margin-top:5px}
+.roster-list button{background:#53313c;color:#ffd4d7;border-radius:7px;padding:8px 12px;flex-shrink:0}
+.student-enrollment-id input{width:100%;min-width:0;background:#0e252d;border:1px solid #31515a;border-radius:9px;color:#e8f2ef;padding:12px;font:inherit}

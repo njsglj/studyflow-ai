@@ -104,3 +104,68 @@
 .support-panel [role=alert]{color:#ffb3b3}
 .support-panel [role=status]{color:#83e3c7}
 @media(max-width:600px){.support-search{grid-template-columns:1fr}.support-item{padding:12px}}
+
+
+/* 3.1 release candidate: unified design and accessible responsive layout */
+:root{color-scheme:dark;--sf-bg:#0c2029;--sf-surface:#122b34;--sf-border:#31515a;--sf-accent:#72d6bf;--sf-muted:#a5bfc2;--sf-text:#edf7f3}
+body{min-width:0}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[tabindex="0"]:focus-visible{outline:2px solid var(--sf-accent);outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.55}
+a{color:var(--sf-accent)}
+.login{grid-template-columns:minmax(320px,.9fr) minmax(0,1.1fr)}
+.login-card{width:100%;max-width:570px;padding:48px clamp(24px,5vw,80px);justify-self:center}
+.login-card>.brand{margin-bottom:32px}
+.auth-container,.auth-card{min-width:0;width:100%}
+.auth-card h1{display:none}
+.auth-card h2{font-size:30px;line-height:1.35;margin:0 0 8px}
+.auth-card p{font-size:14px;margin:6px 0 20px}
+.auth-card form{display:grid;gap:10px;margin-top:20px}
+.auth-card label{font-size:14px;color:var(--sf-muted);font-weight:600}
+.auth-card input,.video-upload input,.inline-form select{width:100%;min-width:0;border:1px solid var(--sf-border);background:#0e252d;color:var(--sf-text);border-radius:10px;padding:12px;font:inherit}
+.auth-card button,.video-upload button{background:#72d6bf;color:#09242b;padding:13px 16px;border-radius:10px;font-weight:700}
+.auth-card form button{margin-top:12px}
+.login-actions{max-width:none;margin-top:18px}
+.login-actions button{padding:12px}
+.recovery-layout{display:flex;justify-content:center;align-items:center}
+.brand-landing{display:grid;place-items:center;background:radial-gradient(ellipse at 80% 20%,#25696355,transparent 60%),linear-gradient(150deg,#153b47,#102730);border-left:1px solid #31515a;padding:48px}
+.landing-inner{width:min(100%,580px);position:relative;z-index:1}
+.landing-inner h1{font-size:clamp(34px,4.8vw,64px);letter-spacing:-1.6px;line-height:1.28;margin:20px 0}
+.landing-inner h1 span{color:var(--sf-accent)}
+.landing-inner>p{color:var(--sf-muted);line-height:1.9;font-size:16px;max-width:440px}
+.landing-features{display:grid;gap:12px;margin:34px 0}
+.landing-features article{display:flex;align-items:center;gap:16px;border:1px solid #34615e;border-radius:14px;padding:17px;background:#102c33aa;color:var(--sf-accent)}
+.landing-features b,.landing-features small{display:block}
+.landing-features b{font-size:15px;color:var(--sf-text)}
+.landing-features small{color:var(--sf-muted);margin-top:5px;font-size:13px}
+.landing-foot{color:var(--sf-muted);font-size:12px}
+.app{align-items:flex-start}
+.sidebar{position:sticky;top:0;min-height:100dvh;max-height:100dvh;overflow-y:auto}
+.content{min-width:0;margin:0 auto}
+.nav svg{flex-shrink:0}
+.nav{font-size:14px}
+.panel,.course-card{min-width:0}
+.course-card:focus-visible{border-color:var(--sf-accent)}
+.course-info p,.muted,.segment p,.answer p{font-size:14px}
+.ai-heading b,.chat-empty b,.segment b{font-size:15px}
+.chat-empty p,.ai-heading small{font-size:12px}
+.suggestions button,.citation,.askbox textarea,.askbox button{font-size:13px}
+.time{background:transparent;flex-shrink:0}
+.course-grid>div{min-width:0}
+.inline-form{align-items:center;flex-wrap:wrap}
+.inline-form select{flex:1;min-width:140px}
+.video-upload{margin-bottom:20px}
+.video-upload input[type=file]{font-size:13px}
+.ai-panel details{padding:0 16px 16px;overflow-wrap:anywhere}
+.ai-panel .answer{overflow-wrap:anywhere}
+@media(max-width:800px){.login{grid-template-columns:1fr}.brand-landing{display:none}.login-card{padding:40px 24px}.login-card .brand b{font-size:20px}}
+@media(max-width:650px){
+ .app{display:block}.sidebar{position:relative;top:auto;width:100%;min-height:0;max-height:none;padding:12px 14px;overflow:visible;border-right:0;border-bottom:1px solid #31515a;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .sidebar .brand{grid-column:1/-1;padding:4px 0 8px}.sidebar .brand>div:last-child{display:block}
+ .sidebar .nav-label{display:none}.sidebar .nav,.sidebar .nav:not(.active){display:flex;justify-content:flex-start;font-size:13px;padding:10px 8px;min-height:44px;margin:0;gap:7px}
+ .sidebar-bottom{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .sidebar-bottom .user-mini{padding:6px 0;border-top:0}.user-mini>div:last-child{display:block;overflow-wrap:anywhere}.sidebar .logout{font-size:13px;min-height:44px}
+ .content{padding:20px 14px 40px}.content header{gap:12px;margin-bottom:20px}.content header h2{overflow-wrap:anywhere}
+ .course-grid{grid-template-columns:minmax(0,1fr)}.panel{padding:16px}.ai-panel{padding:0}.hero{padding:22px}
+ .inline-form select{flex-basis:100%}.askbox button{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

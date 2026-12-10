@@ -1,0 +1,49 @@
+name: StudyFlow integration checks
+on:
+  push:
+    branches: [v3-1-development]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studyflow-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      STUDYFLOW_AI_ENABLED: "false"
+      STUDYFLOW_EMBEDDING_ENABLED: "false"
+      STUDYFLOW_STT_ENABLED: "false"
+      STUDYFLOW_LINE_ENABLED: "false"
+      VITE_SUPABASE_URL: https://example.invalid
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_mock
+      VITE_API_URL: https://example.invalid/api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install backend
+        working-directory: backend
+        run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Backend tests
+        working-directory: backend
+        run: node --test
+      - name: Install frontend
+        working-directory: frontend
+        run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Frontend tests
+        working-directory: frontend
+        run: node --test
+      - name: Production bundle
+        working-directory: frontend
+        run: npm run build
+      - name: Staging bundle
+        working-directory: frontend
+        run: npm run build -- --mode staging

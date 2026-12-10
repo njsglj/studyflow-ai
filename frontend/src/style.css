@@ -35,3 +35,22 @@
 .roster-list li>div{min-width:0}.roster-list small{display:block;overflow-wrap:anywhere;color:#91b3b8;margin-top:5px}
 .roster-list button{background:#53313c;color:#ffd4d7;border-radius:7px;padding:8px 12px;flex-shrink:0}
 .student-enrollment-id input{width:100%;min-width:0;background:#0e252d;border:1px solid #31515a;border-radius:9px;color:#e8f2ef;padding:12px;font:inherit}
+
+/* Role-specific live dashboards */
+.role-dashboard{display:grid;gap:14px;margin-bottom:24px;min-width:0}
+.dashboard-heading{margin:0}
+.dashboard-metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.dashboard-metric{min-width:0}
+.dashboard-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.dashboard-details .panel{margin:0;min-width:0}
+.dashboard-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dashboard-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#0e252d;border-radius:8px}
+.dashboard-list li>div{min-width:0;overflow-wrap:anywhere}
+.dashboard-list small{display:block;margin-top:5px;color:#91b3b8}
+.dashboard-list button{flex-shrink:0;background:#205658;color:#d1f5eb;border-radius:8px;padding:9px 12px}
+.dashboard-role-row{display:grid;grid-template-columns:60px 1fr 48px;align-items:center;gap:12px;margin:12px 0}
+.dashboard-role-track{height:8px;background:#294650;border-radius:8px;overflow:hidden}
+.dashboard-role-track>div{height:100%;background:#58d1b4;border-radius:8px}
+.dashboard-role-row b{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:800px){.dashboard-details{grid-template-columns:1fr}.dashboard-metrics{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}}
+@media(max-width:450px){.dashboard-metrics{grid-template-columns:1fr}.dashboard-list li{align-items:flex-start;flex-direction:column}}

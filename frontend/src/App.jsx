@@ -12,6 +12,9 @@ import {
   PlusCircle,
   Clock3,
   ArrowRight,
+  Bell,
+  MessageSquare,
+  Smartphone,
   Send
 } from 'lucide-react';
 
@@ -86,7 +89,7 @@ function StudyFlow() {
 
   if (isRecovery && user) {
     return (
-      <ResetPassword onSuccess={finishRecovery} />
+      <main className="login recovery-layout"><div className="login-card"><ResetPassword onSuccess={finishRecovery} /></div></main>
     );
   }
 
@@ -140,16 +143,19 @@ function StudyFlow() {
           </div>
         </div>
 
-        <div className="login-art">
-          <div className="orb orb1" />
-          <div className="orb orb2" />
-
-          <div className="floating">
-            <BookOpen size={22} />
-            <span>課程知識庫</span>
-            <strong>搜尋 · 理解 · 回看</strong>
+        <section className="login-art brand-landing" aria-label="StudyFlow 平台介紹">
+          <div className="landing-inner">
+            <span className="eyebrow">STUDYFLOW AI / 3.0</span>
+            <h1>從觀看影片，<br/>到<span>真正理解。</span></h1>
+            <p>整合課程影音、知識檢索與智慧複習，打造自己的學習節奏。</p>
+            <div className="landing-features">
+              <article><BrainCircuit size={24}/><div><b>課程智慧助教</b><small>根據教材搜尋並引用來源</small></div></article>
+              <article><PlayCircle size={24}/><div><b>影片時間戳記</b><small>從課程重點回看對應片段</small></div></article>
+              <article><BookOpen size={24}/><div><b>智慧複習中心</b><small>教材摘錄與自動複習測驗</small></div></article>
+            </div>
+            <small className="landing-foot">STUDYFLOW AI · 個人化課程學習平台</small>
           </div>
-        </div>
+        </section>
       </main>
     );
   }
@@ -182,7 +188,7 @@ function StudyFlow() {
 
   return (
     <Workspace
-      key={user.id}
+      key={user.id + ':' + role}
       user={user}
       profile={profile}
       role={role}
@@ -233,6 +239,8 @@ function Workspace({ user, profile, role, logout }) {
   const [courses, setCourses] = useState([]);
   const [enrolled, setEnrolled] = useState(new Set());
   const loadSequence = useRef(0);
+  const courseSequence = useRef(0);
+  const qaSequence = useRef(0);
   const [selected, setSelected] = useState(null);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState(null);
@@ -282,15 +290,19 @@ function Workspace({ user, profile, role, logout }) {
   }, [user.id, role]);
 
   async function openCourse(id) {
+    const sequence = ++courseSequence.current;
+    ++qaSequence.current;
+    setLoading(false);
     setApiError('');
 
     try {
       const data = await getCourse(id);
+      if (sequence !== courseSequence.current) return;
       setSelected(data);
       setQuestion('');
       setAnswer(null);
     } catch (error) {
-      setApiError(error.message);
+      if (sequence === courseSequence.current) setApiError(error.message);
     }
   }
 
@@ -299,6 +311,7 @@ function Workspace({ user, profile, role, logout }) {
     const previousId = followUp && answer?.courseId === selected.id && answer.historySaved !== false && answer.question ? answer.id : undefined;
     if (followUp && !previousId) return;
 
+    const sequence = ++qaSequence.current;
     setLoading(true);
     setAnswer(null);
 
@@ -308,15 +321,15 @@ function Workspace({ user, profile, role, logout }) {
         question.trim(), previousId
       );
 
-      setAnswer({ ...data, question: question.trim(), courseId: selected.id });
+      if (sequence === qaSequence.current) setAnswer({ ...data, question: question.trim(), courseId: selected.id });
     } catch (error) {
-      setAnswer({
+      if (sequence === qaSequence.current) setAnswer({
         courseId: selected.id,
         answer: error.message,
         citations: []
       });
     } finally {
-      setLoading(false);
+      if (sequence === qaSequence.current) setLoading(false);
     }
   }
 
@@ -325,6 +338,9 @@ function Workspace({ user, profile, role, logout }) {
     if (nextTab === 'line' && role !== 'student') return;
     if (nextTab === 'manage' && role !== 'teacher') return;
 
+    ++courseSequence.current;
+    ++qaSequence.current;
+    setLoading(false);
     setTab(nextTab);
     setSelected(null);
     setAnswer(null);
@@ -378,13 +394,13 @@ function Workspace({ user, profile, role, logout }) {
         </button>
 
         <button className={tab==='notices'?'nav active':'nav'} onClick={()=>navigate('notices')}>
-          通知中心 {unreadNotices===null?'':unreadNotices>0?'（'+unreadNotices+'）':''}
+          <Bell size={18}/> 通知中心 {unreadNotices===null?'':unreadNotices>0?'（'+unreadNotices+'）':''}
         </button>
         <button className={tab==='support'?'nav active':'nav'} onClick={()=>navigate('support')}>
-          {role==='admin'?'問題回報管理':'問題回報'}
+          <MessageSquare size={18}/> {role==='admin'?'問題回報管理':'問題回報'}
         </button>
 
-        {role==='student'&&<button className={tab==='line'?'nav active':'nav'} onClick={()=>navigate('line')}>LINE 智慧助教</button>}
+        {role==='student'&&<button className={tab==='line'?'nav active':'nav'} onClick={()=>navigate('line')}><Smartphone size={18}/> LINE 智慧助教</button>}
 
         {role === 'teacher' && (
           <button
@@ -470,6 +486,9 @@ function Workspace({ user, profile, role, logout }) {
             <button
               className="back"
               onClick={() => {
+                ++courseSequence.current;
+                ++qaSequence.current;
+                setLoading(false);
                 setSelected(null);
                 setAnswer(null);
               }}
@@ -615,6 +634,7 @@ function Workspace({ user, profile, role, logout }) {
                   <textarea
                     value={question}
                     onChange={e => setQuestion(e.target.value)}
+                    aria-label="課程問題"
                     placeholder="輸入你想詢問的課程問題..."
                     maxLength={1000}
                     rows="3"
@@ -735,6 +755,8 @@ function Workspace({ user, profile, role, logout }) {
                   className="course-card"
                   key={c.id}
                   onClick={() => openCourse(c.id)}
+                  onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openCourse(c.id)}}}
+                  role="button" tabIndex={0} aria-label={'進入課程：'+c.title}
                 >
                   <div className={'course-cover cover' + (i % 2)}>
                     <span>COURSE {i + 1}</span>

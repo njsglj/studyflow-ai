@@ -1,6 +1,7 @@
 import { readAdminOverview } from './adminOverview.js';
 import { answerFromTranscripts } from './courseAnswer.js';
 import { createCourseAssistant } from './courseAssistant.js';
+import { createSemanticSearch } from './semanticSearch.js';
 
 import express from 'express';
 import cors from 'cors';
@@ -17,6 +18,7 @@ import { requireRole } from './roles.js';
 
 export const app = express();
 const generateCourseAnswer = createCourseAssistant({ env: process.env });
+const semantic = createSemanticSearch({env:process.env});
 
 const route = handler => (req, res, next) =>
   Promise.resolve(handler(req, res)).catch(next);
@@ -163,6 +165,17 @@ app.get('/api/courses/:id/qa-history', requireAuth, allRoles, route(async (req, 
   res.json(rows);
 }));
 
+app.post('/api/courses/:id/knowledge-index', requireAuth, requireRole('teacher'), route(async (req,res) => {
+  res.set('Cache-Control','private, no-store');
+  const course = await findCourse(req, req.params.id);
+  if (!course || course.teacher_id !== req.user.id) return res.status(403).json({message:'僅授課教師可更新知識索引'});
+  try {
+    res.json(await semantic.index(req.db,course.id));
+  } catch {
+    res.status(503).json({message:'索引更新暫時無法完成，請確認資料庫及向量服務設定'});
+  }
+}));
+
 app.post(
   '/api/qa',
   requireAuth,
@@ -203,13 +216,15 @@ app.post(
       if (!previous || typeof previous.question !== 'string') return res.status(404).json({ message: '找不到此課程的前一題' });
       contextQuestion = '前一題：' + previous.question.slice(0, 500) + '\n本次追問：' + question.trim();
     }
+    const textAnswer = answerFromTranscripts(await listTranscripts(req, course.id), contextQuestion);
+    const retrieved = await semantic.search(req.db, course.id, contextQuestion, textAnswer);
     const record = {
       id: randomUUID(),
       courseId,
       userId,
       question: question.trim(),
       ...await generateCourseAnswer(course.id, contextQuestion,
-        answerFromTranscripts(await listTranscripts(req, course.id), contextQuestion)),
+        retrieved),
       createdAt: new Date().toISOString()
     };
 

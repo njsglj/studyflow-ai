@@ -1,5 +1,6 @@
 import { readAdminOverview } from './adminOverview.js';
 import { answerFromTranscripts } from './courseAnswer.js';
+import { createCourseAssistant } from './courseAssistant.js';
 
 import express from 'express';
 import cors from 'cors';
@@ -15,6 +16,7 @@ import { requireAuth } from './auth.js';
 import { requireRole } from './roles.js';
 
 export const app = express();
+const generateCourseAnswer = createCourseAssistant({ env: process.env });
 
 const route = handler => (req, res, next) =>
   Promise.resolve(handler(req, res)).catch(next);
@@ -172,10 +174,10 @@ app.post(
 
     if (
       typeof question !== 'string' ||
-      !question.trim()
+      !question.trim() || question.trim().length > 1000
     ) {
       return res.status(400).json({
-        message: '請輸入問題'
+        message: '請輸入 1–1000 字的問題'
       });
     }
 
@@ -198,7 +200,8 @@ app.post(
       courseId,
       userId,
       question: question.trim(),
-      ...answerFromTranscripts(await listTranscripts(req, course.id), question),
+      ...await generateCourseAnswer(course.id, question.trim(),
+        answerFromTranscripts(await listTranscripts(req, course.id), question.trim())),
       createdAt: new Date().toISOString()
     };
 

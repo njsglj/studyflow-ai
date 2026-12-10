@@ -59,3 +59,13 @@
 - 選擇「延續上題」時，後端僅查詢登入使用者於同一課程已儲存的前一題，並將其最多 500 字帶入本次檢索／選配生成模式。新問題仍以原文儲存。尚非完整持久化多輪聊天。
 - 在 frontend 執行 node --test studyMaterials.test.js，在 backend 執行 node --test catalog.test.js。真實 Supabase、前端建置、瀏覽器與正式部署驗收仍需執行。
 - 向量嵌入與自動影音轉錄仍未實作，需先確認模型、費用、部署資源與教材資料處理授權。
+
+
+## 3.1 影片知識化與向量檢索（開發分支）
+
+- 在獨立 staging 依順序套用新增 migration 20261210000400_transcript_embeddings.sql 與 20261210000500_subtitle_import.sql（須先套用前述課程、名單及逐字稿 migration）。pgvector 必須安裝於 extensions schema，版本須提供 vector_dims/vector_norm；若既有安裝在其他 schema，不要直接執行正式 migration。
+- 教師可選擇自己課程的影片，匯入 UTF-8 SRT/VTT（500 KB 內）並核對切割後的片段再儲存。時間／長度切割並非語意分段；每次最多 100 個片段。相同影片、起訖與內容的既有片段會略過。字幕匯入不會自動產生關鍵字。
+- 向量服務預設關閉。經教材授權、學生資料傳輸告知及費用確認後，才於 Render 後端設定 STUDYFLOW_EMBEDDING_ENABLED=true、STUDYFLOW_EMBEDDING_COURSES（課程 UUID 白名單）、OPENAI_API_KEY。使用 text-embedding-3-small、1536 維。教師每按一次更新索引最多處理 8 個待索引片段；更改原文的舊向量不參與搜尋。混合檢索初始門檻為餘弦相似度 0.55，待真實教材調校，失敗時退回文字檢索。每程序每小時最多 40 次 embedding 請求及兩個並行請求，並非跨程序計費上限。
+- 私密 MP4 轉錄預設關閉。只在取得權利人及聲音涉及者的適當同意、確認資料處理條款和費用後，於後端設定 STUDYFLOW_STT_ENABLED=true、STUDYFLOW_STT_COURSES（課程 UUID 白名單）、OPENAI_API_KEY。僅授課教師可在明確確認後提交自己課程 Storage 的 MP4，不接受任意外部 URL；服務下載後檢查檔案大小，限制傳送至外部服務的檔案為 20 MB。使用 whisper-1 的片段時間碼，轉錄結果需人工核對後才匯入。不支援 YouTube 自動下載、長片自動切檔或背景工作。每程序最多每小時一個外部轉錄請求，逾時或失敗仍可能計費。
+- 純前端 staging 模式維持文字檢索與字幕匯入；向量和語音 API 需要測試後端並以同一測試 Supabase 專案登入驗證。
+- 測試命令：backend 執行 node --test videoKnowledge.test.js，frontend 執行 node --test subtitleImport.test.js。正式部署前須執行完整 Vite build、SQL 權限測試、真實教材語意評估及外部服務驗收；此分支不代表已完成部署。

@@ -19,6 +19,7 @@ import { AuthProvider, useAuth } from './AuthContext';
 import Login from './Login';
 import CourseVideos from './CourseVideos';
 import TranscriptEditor from './TranscriptEditor';
+import VideoKnowledge from './VideoKnowledge';
 import StudyMaterials from './StudyMaterials';
 import CourseManagement from './CourseManagement';
 import RoleDashboard from './RoleDashboard';
@@ -469,6 +470,14 @@ function Workspace({ user, profile, role, logout }) {
                     : current)}
                 />}
 
+                {role === 'teacher' && selected.teacherId === user.id && <VideoKnowledge
+                  key={selected.id}
+                  course={selected}
+                  onImported={segments => setSelected(current => current?.id === selected.id
+                    ? { ...current, transcripts: [...new Map([...(current.transcripts || []), ...segments].map(segment => [segment.id, segment])).values()].sort((a,b)=>a.startSec-b.startSec) }
+                    : current)}
+                />}
+
                 {selected.canPlay && <StudyMaterials key={selected.id}
                   course={selected}
                   onPlay={(id, seconds) => playerRef.current?.playAt(id, seconds)} />}
@@ -542,6 +551,8 @@ function Workspace({ user, profile, role, logout }) {
                     {answer.question && <p><b>本次問題：</b>{answer.question}</p>}
                     <b>助教回答</b>
                     {answer.mode && <p className="muted">{answer.mode === 'generated' ? 'AI 整理 · 請核對課程來源' : '課程逐字稿檢索'}</p>}
+                    {answer.retrieval === 'hybrid' && <p className="muted">已使用向量與文字混合檢索。</p>}
+                    {answer.semanticUnavailable && <p role="status">向量服務暫不可用，已回到文字檢索。</p>}
                     {answer.generationUnavailable && <p role="status">目前生成服務無法使用，已改用課程原文回答。</p>}
                     <p style={{ whiteSpace: 'pre-wrap' }}>{answer.answer}</p>
                     {answer.historySaved === false && <p role="status">本次回答未儲存至問答紀錄。</p>}

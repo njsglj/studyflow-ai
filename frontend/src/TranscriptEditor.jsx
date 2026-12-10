@@ -34,7 +34,7 @@ export default function TranscriptEditor({ course, onAdded }) {
       });
       if (dbError || !Array.isArray(data) || data.length !== 1) throw Error('片段儲存失敗，請確認資料庫設定、授課權限及影片時間。');
       const row = data[0];
-      onAdded({id:row.id,videoId:row.video_id,title:row.title,text:row.content,startSec:row.start_seconds});
+      onAdded({id:row.id,videoId:row.video_id,title:row.title,text:row.content,startSec:row.start_seconds,keywords});
       form.reset();
       setMessage('知識片段已新增，助教可搜尋此內容。');
     } catch (err) {
